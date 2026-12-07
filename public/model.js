@@ -1,11 +1,11 @@
-import { campaignCost, challenges, channels, districts, matchedSignal, phaseStarts } from './market.js';
+import { campaignCapacity, campaignCost, challenges, channels, districts, matchedSignal, phaseStarts } from './market.js';
 
 export const defaults = {
   budget: 25000, target: 1000000, acv: 50000, conversion: 100,
   subway: 100, partner: 100, dinner: 100, sprint: 100,
 };
 export const bounds = {
-  budget: [5000, 250000], target: [50000, 20000000], acv: [5000, 500000], conversion: [25, 200],
+  budget: [1000, 250000], target: [1000, 20000000], acv: [1000, 500000], conversion: [25, 200],
   subway: [0, 250], partner: [0, 250], dinner: [0, 250], sprint: [0, 250],
 };
 
@@ -19,6 +19,7 @@ export function validAssumptions(input) {
 export function validMoves(moves, budget, challenge = challenges.launch) {
   let spent = 0;
   const seen = new Set();
+  const scheduled = [0, 0, 0, 0];
   return (Array.isArray(moves) ? moves : []).filter(move => {
     if (!Array.isArray(move) || move.length < 2 || move.length > 3) return false;
     const [district, channel, phase = 1] = move;
@@ -26,9 +27,10 @@ export function validMoves(moves, budget, challenge = challenges.launch) {
     const key = `${district}/${channel}`;
     if (!item || !districts.some(candidate => candidate.id === district) || seen.has(key) || !Number.isInteger(phase) || phase < 1 || phase > 4) return false;
     const cost = campaignCost(item, challenge);
-    if (spent + cost > budget) return false;
+    if (spent + cost > budget || (challenge.waveCapacity && scheduled[phase - 1] >= challenge.waveCapacity)) return false;
     seen.add(key);
     spent += cost;
+    scheduled[phase - 1]++;
     return true;
   });
 }
@@ -71,18 +73,25 @@ function eventAffinity(account, event, day, channel) {
 
 const eventLift = { subway: 0.65, partner: 0.8, dinner: 0.22, sprint: 0 };
 
-export function prepareSimulation(market, stations, challenge, signalBlind = false) {
+export function prepareSimulation(market, stations, challenge, signalBlind = false, prioritize = true) {
   const accounts = new Map(Object.values(market.districts).flatMap(district =>
     district.accounts.map(account => [account.id, account])));
   const cache = new Map();
+  const neutralRank = new Map();
+  if (!prioritize) for (const account of accounts.values()) neutralRank.set(account.id, seededDraw(0, `unranked/${account.id}`));
+  const rank = prioritize ? ((a, b) => b.priority + (b.rankWarmth ?? 0) - a.priority - (a.rankWarmth ?? 0) || a.account.id.localeCompare(b.account.id))
+    : ((a, b) => neutralRank.get(a.account.id) - neutralRank.get(b.account.id) || a.account.id.localeCompare(b.account.id));
   const assess = (account, events, day, channel) => {
     const signal = signalBlind ? null : (Object.hasOwn(account, 'relevant') ? account.relevant : matchedSignal(account));
     const readiness = signal ? clamp(1 - (signal.age + day - 1) / 90, 0, 1) * (signal.strength ?? 1) : 0;
-    const affinity = Math.max(0, ...events.map(event => eventAffinity(account, event, day, channel)));
-    return { account, readiness, affinity };
+    const affinity = Math.max(0, ...events.filter(event => !event.competing).map(event => eventAffinity(account, event, day, channel)));
+    const competition = Math.max(0, ...events.filter(event => event.competing).map(event => eventAffinity(account, event, day, channel)));
+    const roleFit = channel === 'dinner' && challenge.guestRole && account.roles?.includes(challenge.guestRole);
+    return { account, readiness, affinity, competition, priority: readiness + (roleFit ? 0.25 : 0) };
   };
   return {
     accounts,
+    rank,
     campaign(district, channel, day) {
       const key = `${district}/${channel}/${day}`;
       if (!cache.has(key)) {
@@ -94,16 +103,17 @@ export function prepareSimulation(market, stations, challenge, signalBlind = fal
         if (channel === 'subway' || channel === 'partner') {
           for (const account of accounts.values()) {
             if (local.has(account.id)) continue;
-            if (events.some(event => event.guestRate && eventAffinity(account, event, day, channel) > 0 &&
+            if (events.some(event => !event.competing && event.guestRate && eventAffinity(account, event, day, channel) > 0 &&
                 seededDraw(0, `${event.id ?? event.name}/${account.id}`) < event.guestRate)) {
               candidates.push(assess(account, events, day, channel));
             }
           }
         }
-        candidates.sort((a, b) => b.readiness - a.readiness || a.account.id.localeCompare(b.account.id));
-        const event = events.find(item => channel === 'subway' ? day <= item.end && day + 5 >= item.start :
-          day >= item.start && day <= item.end) ?? null;
-        cache.set(key, { local, candidates, stationFactor, event, assess: account => assess(account, events, day, channel) });
+        candidates.sort(rank);
+        const overlaps = item => channel === 'subway' ? day <= item.end && day + 5 >= item.start : day >= item.start && day <= item.end;
+        const event = events.find(item => !item.competing && overlaps(item)) ?? null;
+        const competingEvent = events.find(item => item.competing && overlaps(item)) ?? null;
+        cache.set(key, { local, candidates, stationFactor, event, competingEvent, assess: account => assess(account, events, day, channel) });
       }
       return cache.get(key);
     },
@@ -112,7 +122,7 @@ export function prepareSimulation(market, stations, challenge, signalBlind = fal
 
 export function simulate(moves, assumptions, market, stationByDistrict = {}, options = {}) {
   const { challenge = challenges.launch, seed = 1, uncertainty = true, signalBlind = false, summary = false } = options;
-  const prepared = options.prepared ?? prepareSimulation(market, stationByDistrict, challenge, signalBlind);
+  const prepared = options.prepared ?? prepareSimulation(market, stationByDistrict, challenge, signalBlind, options.prioritize);
   const inputs = validAssumptions(assumptions);
   const { budget, target, acv, conversion } = inputs;
   const phases = phaseStarts(challenge);
@@ -126,6 +136,7 @@ export function simulate(moves, assumptions, market, stationByDistrict = {}, opt
   const touches = [];
   const engaged = new Map();
   const audience = new Set();
+  const qualified = options.countOnly ? new Set() : null;
   const covered = new Map();
   let opportunities = 0;
   let overlap = 0;
@@ -141,7 +152,7 @@ export function simulate(moves, assumptions, market, stationByDistrict = {}, opt
 
   for (const campaign of scheduled) {
     const { district, channel, day, due } = campaign;
-    const { candidates, local, event, stationFactor, assess } = prepared.campaign(district, channel.id, day);
+    const { candidates, local, event, competingEvent, stationFactor, assess } = prepared.campaign(district, channel.id, day);
     let scored = candidates;
     const rateFactor = inputs[channel.id] * conversion / 10000 * (options.rateMultiplier ?? 1);
     if (channel.id === 'sprint' && engaged.size) {
@@ -149,43 +160,62 @@ export function simulate(moves, assumptions, market, stationByDistrict = {}, opt
         day > touch.day && day - touch.day <= 12 && touch.channel !== channel.id) ? [assess(prepared.accounts.get(id))] : []);
       scored = [...candidates, ...guests].map(row => {
         let warmth = 0;
+        let rankWarmth = 0;
         for (const touch of engaged.get(row.account.id) ?? []) {
           const age = day - touch.day;
           if (age > 0 && age <= 12 && touch.channel !== channel.id) {
-            warmth = Math.max(warmth, (1 - age / 13) * Math.min(1, touch.rate * 9));
+            const recency = 1 - age / 13;
+            warmth = Math.max(warmth, recency * Math.min(1, touch.rate * 9));
+            rankWarmth = Math.max(rankWarmth, recency * Math.min(1, touch.priorityRate * 9));
           }
         }
-        return { ...row, warmth };
-      }).sort((a, b) => b.readiness + b.warmth - a.readiness - a.warmth || a.account.id.localeCompare(b.account.id));
+        return { ...row, warmth, rankWarmth };
+      }).sort(prepared.rank);
     }
-    const reached = scored.slice(0, channel.capacity);
+    const seats = campaignCapacity(channel, challenge);
+    const distinct = new Set();
+    const reached = channel.id === 'dinner' && challenge.guestRole && !options.ignoreHierarchy ? scored.filter(row => {
+      const key = row.account.group ?? row.account.id;
+      if (distinct.has(key)) return false;
+      distinct.add(key);
+      return true;
+    }).slice(0, seats) : scored.slice(0, seats);
     let warm = 0;
     let matched = 0;
     let eventMatched = 0;
     let guestCount = 0;
-    for (const { account, readiness, warmth = 0, affinity } of reached) {
+    for (const { account, readiness, warmth = 0, affinity, competition } of reached) {
       const [base, high] = channel.rates;
       const eventFactor = 1 + affinity * eventLift[channel.id];
       const geography = channel.id === 'subway' ? stationFactor : 1;
-      const rate = clamp((base + (high - base) * readiness) * geography * eventFactor *
-        (1 + 0.65 * warmth) * rateFactor, 0, 0.85);
+      const factor = geography * eventFactor * (1 - 0.35 * competition) * rateFactor;
+      const withSignal = base + (high - base) * readiness;
+      const rate = clamp((options.signalResponse === false ? base : withSignal) * factor * (1 + 0.65 * warmth), 0, 0.85);
+      const priorityRate = options.signalResponse === false ? clamp(withSignal * factor, 0, 0.85) : rate;
       if (warmth > 0) warm++;
       if (readiness > 0) matched++;
       if (affinity > 0) eventMatched++;
       if (!local.has(account.id)) guestCount++;
       if (rate === 0) continue;
       audience.add(account.id);
-      const touch = { group: account.group ?? account.id, district, channel: channel.id, day, due, rate };
-      if (!summary) touches.push(touch);
-      else if (due <= challenge.days) contribute(touch);
+      const touch = { group: options.ignoreHierarchy ? account.id : account.group ?? account.id, district, channel: channel.id, day, due, rate, priorityRate };
+      if (!options.countOnly || options.countOnly.has(account.id)) {
+        qualified?.add(account.id);
+        if (!summary) touches.push(touch);
+        else if (due <= challenge.days) contribute(touch);
+      }
       if (channel.id !== 'sprint') {
         if (!engaged.has(account.id)) engaged.set(account.id, []);
         engaged.get(account.id).push(touch);
       }
     }
-    Object.assign(campaign, { reached: reached.length, matched, warm, eventMatched, guestCount, event });
+    Object.assign(campaign, { reached: reached.length, matched, warm, eventMatched, guestCount, event, competingEvent });
+    if (!summary && channel.id === 'dinner') campaign.invitees = reached.map(({ account }) => ({
+      id: account.id, roles: account.roles ?? [], trigger: account.relevant?.kind ?? null,
+    }));
   }
-  if (summary) return { pipeline: Math.round(opportunities * acv), spent, audience: audience.size, unique: covered.size };
+  const qualifiedExposure = () => qualified?.size ?? audience.size;
+  if (summary) return { pipeline: Math.round(opportunities * acv), spent, audience: audience.size, qualifiedAudience: qualifiedExposure(), unique: covered.size };
   touches.sort((a, b) => a.due - b.due || a.channel.localeCompare(b.channel) || a.district.localeCompare(b.district));
   const districtResults = Object.fromEntries(districts.map(({ id }) => [id, {
     pipeline: 0, moves: scheduled.filter(campaign => campaign.district === id).length,
@@ -209,7 +239,7 @@ export function simulate(moves, assumptions, market, stationByDistrict = {}, opt
   const goal = Math.ceil(target / acv);
   return {
     ...series.at(-1), spent, remaining: budget - spent, opportunities, target, districtResults, series,
-    campaigns: scheduled, overlap: Math.round(overlap * 10) / 10, unique: covered.size, audience: audience.size,
+    campaigns: scheduled, overlap: Math.round(overlap * 10) / 10, unique: covered.size, audience: audience.size, qualifiedAudience: qualifiedExposure(),
     lower: distribution ? quantile(distribution, 0.1) * acv : null,
     upper: distribution ? quantile(distribution, 0.9) * acv : null,
     goalChance: distribution ? distribution.subarray(goal).reduce((sum, probability) => sum + probability, 0) : null,

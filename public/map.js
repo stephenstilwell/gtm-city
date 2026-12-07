@@ -135,7 +135,7 @@ export function makeMap(data, pixelCanvas, markers, onSelect) {
         for (const radius of [24, 36]) {
           context.beginPath();
           context.ellipse(x, y, radius, radius * (pitched ? .55 : 1), 0, 0, Math.PI * 2);
-          context.strokeStyle = active ? '#9fbcffdd' : '#9fbcff42';
+          context.strokeStyle = event.competing ? (active ? '#f49d92dd' : '#f49d9242') : (active ? '#9fbcffdd' : '#9fbcff42');
           context.stroke();
         }
       }

@@ -1,10 +1,12 @@
-import { applyIcp, campaignCost, challenges, channels, districts, makeFixture, phaseStarts, sectors, sizeBands, triggers, validateCustomEvent, validateIcp } from './market.js';
+import { applyIcp, campaignCapacity, campaignCost, challenges, channels, districts, makeFixture, phaseStarts, sectors, sizeBands, triggers, validateCustomEvent, validateIcp } from './market.js';
 import { bounds, simulate, validAssumptions, validMoves } from './model.js';
 import { makeMap, stationMatches } from './map.js';
 import { buildBrief } from './brief.js';
 import { chance, compact, dollars, number, rounded, text } from './format.js';
 import { strategyResults, strategySetup } from './strategy-view.js';
 import { challengeFromHash, challengeLink } from './sharing.js';
+import { calibrateOutcomes, cohortRequest, dateForDay, evidenceLab, launchChallenge, marketAtLaunch, parseCohort, parseOutcomes, validLaunch } from './planning.js';
+import { guestView, importSetup, labView, launchSetup, outcomesView } from './planning-view.js';
 
 const icons = {
   map: '<path d="m3 6 5-2 5 2 5-2v13l-5 2-5-2-5 2zm5-2v13m5-11v13"/>',
@@ -23,6 +25,8 @@ const icons = {
 const icon = name => `<svg viewBox="0 0 21 21" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`;
 const get = id => document.getElementById(id);
 const demo = makeFixture();
+const tableDemo = makeFixture({ related: true });
+const emptyMarket = { source: 'empty', districts: {} };
 const storage = 'gtm-city.plan.v2';
 let saved;
 try {
@@ -57,6 +61,11 @@ let strategyIndex = 0;
 let strategySettings = { reserve: 0, keep: false, waveLimit: 0 };
 let sharedChallenge = challengeFromHash(location.hash);
 let customEvent;
+let launchBrief;
+let founderCohort;
+let founderSource = 'crm';
+let observed = [];
+let mapReady = false;
 
 document.querySelectorAll('[data-icon]').forEach(element => { element.innerHTML = icon(element.dataset.icon); });
 const layers = { accounts: 'Account fit', signals: 'Signals', events: 'Events', transit: 'Transit' };
@@ -72,12 +81,13 @@ function selectChallenge(id) {
   stopReplay();
   if (sharedChallenge && sharedChallenge.challengeId !== id) closeSharedChallenge();
   challengeId = id;
-  challenge = challenges[id];
   const plan = sharedChallenge ?? plans[id];
+  launchBrief = id === 'founder' ? validLaunch(plan?.launch) : null;
+  challenge = id === 'founder' ? launchChallenge(launchBrief) : challenges[id];
   customEvent = validateCustomEvent(plan?.custom, challenge);
   setCalendar();
   assumptions = validAssumptions({ budget: challenge.budget, target: challenge.target, acv: challenge.acv, ...plan?.assumptions });
-  profile = validateIcp(plan?.profile ?? challenge.icp);
+  profile = validateIcp(plan?.profile ?? launchBrief?.profile ?? challenge.icp);
   moves = sharedChallenge ? [] : validMoves(plan?.moves ?? challenge.initial, assumptions.budget, challenge);
   selected = challenge.focus;
   phase = 2;
@@ -88,8 +98,33 @@ function selectChallenge(id) {
 }
 
 function setCalendar() {
-  const base = challenges[challengeId];
+  const base = challengeId === 'founder' ? launchChallenge(launchBrief) : challenges[challengeId];
   challenge = customEvent ? { ...base, events: [...base.events, customEvent] } : base;
+}
+
+function activeMarket() {
+  if (challengeId === 'founder') return founderSource === 'zoominfo' && privateMarket ? marketAtLaunch(privateMarket, launchBrief?.start) : founderCohort ?? emptyMarket;
+  return challengeId === 'table' && rawMarket === demo ? tableDemo : rawMarket;
+}
+
+const sourceNames = { fixture: 'Demo cohorts', zoominfo: 'Private ZoomInfo', crm: 'First-party cohort', empty: 'Add evidence' };
+
+function renderPlanningRail() {
+  const rail = get('planning-rail');
+  rail.hidden = !['founder', 'table'].includes(challengeId);
+  if (rail.hidden) return;
+  if (challengeId === 'table') {
+    rail.innerHTML = `<div><strong>12 buyer seats · 2 hosts</strong><small>${dollars(challenge.costs.dinner)} modeled dinner commitment. Your team can launch two campaigns per wave.</small></div>
+      <div class="command-actions"><button class="secondary" data-plan-action="guests">Invitation brief</button><button class="secondary" data-plan-action="lab">Evidence lab</button></div>`;
+    return;
+  }
+  rail.innerHTML = `<div><strong>${launchBrief ? text(launchBrief.product) : 'Start with a real launch brief'}</strong>
+    <small>${launchBrief ? `${text(launchBrief.buyer)} · starts ${launchBrief.start} · ${text(sourceNames[market.source])}` : 'Set your buyer, dates, budget, and team capacity.'}</small></div>
+    <div class="command-actions">
+      <button class="${launchBrief ? 'secondary' : 'primary'}" data-plan-action="launch">${launchBrief ? 'Edit launch brief' : 'Create launch brief'}</button>
+      ${launchBrief ? `<button class="secondary" data-plan-action="cohort">Account cohort</button><button class="secondary" data-plan-action="outcomes">CRM outcomes</button>
+        <button class="secondary" data-plan-action="guests">Invitation brief</button><button class="secondary" data-plan-action="lab">Evidence lab</button>` : ''}
+    </div>`;
 }
 
 function closeSharedChallenge() {
@@ -105,7 +140,7 @@ function setPlan(next, message) {
 }
 
 function render() {
-  market = applyIcp(rawMarket, profile);
+  market = applyIcp(activeMarket(), profile);
   const result = forecast(moves);
   report = result;
   const district = districts.find(candidate => candidate.id === selected);
@@ -121,7 +156,9 @@ function render() {
   if (sharedChallenge) get('shared-note').innerHTML = '<span>Shared challenge · same setup for both plans</span> <button id="leave-challenge" class="inline-button">Leave challenge</button>';
   get('icp-button').disabled = Boolean(sharedChallenge);
   get('assumptions-button').disabled = Boolean(sharedChallenge);
-  get('source-badge').textContent = fixture ? 'DEMO COHORTS' : 'PRIVATE ZOOMINFO';
+  get('strategist-button').disabled = !mapReady || (challengeId === 'founder' && !Object.values(market.districts).some(row => row.count));
+  get('source-badge').textContent = (sourceNames[market.source] ?? 'Model cohort').toUpperCase();
+  renderPlanningRail();
   get('scoreboard').innerHTML = `
     <div class="score"><span>Budget remaining</span><strong>${dollars(result.remaining)}</strong><small>of ${dollars(assumptions.budget)} available</small></div>
     <div class="score score-pipeline"><span>Expected pipeline · day ${challenge.days}</span><strong>${rounded(result.pipeline)}</strong><small>${rounded(result.lower)}–${rounded(result.upper)} · model interval</small></div>
@@ -136,7 +173,8 @@ function render() {
   get('district-heading').textContent = district.name;
   get('district-select').value = selected;
   const signalLabel = profile.trigger ? triggers[profile.trigger] : 'Relevant triggers';
-  const geography = market.geography === 'hq-zip' ? `HQ ZIP ${district.zip} · cohort sample` : 'Operator-assigned geography';
+  const geography = market.geography === 'hq-zip' ? `HQ ZIP ${district.zip} · cohort sample` :
+    market.source === 'empty' ? 'Add a cohort to model opportunities' : 'Operator-assigned geography';
   const typeLabel = profile.name || sectors[profile.sector] || (fixture ? district.fit + ' · scenario cohort' : geography);
   const districtEvents = challenge.events.filter(item => item.district === selected);
   const moment = districtEvents.find(item => cursor >= item.start && cursor <= item.end) ??
@@ -152,15 +190,18 @@ function render() {
     const deployed = moves.some(([districtId, channelId]) => districtId === selected && channelId === channel.id);
     const cost = campaignCost(channel, challenge);
     const affordable = result.remaining >= cost;
-    const added = !deployed && affordable ? forecast([...moves, [selected, channel.id, phase]], { uncertainty: false }) : null;
+    const waveFull = report.campaigns.filter(movement => movement.phase === phase).length >= (challenge.waveCapacity ?? Infinity);
+    const needsBrief = challengeId === 'founder' && !launchBrief;
+    const canAdd = affordable && !waveFull && !needsBrief;
+    const added = !deployed && canAdd ? forecast([...moves, [selected, channel.id, phase]], { uncertainty: false }) : null;
     const delta = added ? added.pipeline - result.pipeline : 0;
     const completes = phaseStarts(challenge)[phase - 1] + channel.lag;
-    const impact = deployed ? 'In plan' : !affordable ? 'Over budget' : completes > challenge.days ? 'After deadline'
+    const impact = deployed ? 'In plan' : needsBrief ? 'Create brief' : !affordable ? 'Over budget' : waveFull ? 'Wave full' : completes > challenge.days ? 'After deadline'
       : `${delta < 0 ? '−' : '+'}${rounded(Math.abs(delta))}`;
-    const explanation = !deployed && affordable ? `Response day ${completes}. Modeled pipeline lift: ${dollars(delta)}. ` : '';
-    return `<button class="play" data-play="${channel.id}" aria-pressed="${deployed}" aria-disabled="${!deployed && !affordable}" title="${explanation}${channel.effect}">
+    const explanation = !deployed && canAdd ? `Response day ${completes}. Modeled pipeline lift: ${dollars(delta)}. ` : '';
+    return `<button class="play" data-play="${channel.id}" aria-pressed="${deployed}" aria-disabled="${!deployed && !canAdd}" title="${explanation}${channel.effect}">
       <span class="play-icon" style="--channel:${channel.color}">${icon(channel.icon)}</span>
-      <span class="play-name">${channel.name}<small>${dollars(cost)} · up to ${channel.capacity} accounts</small></span>
+      <span class="play-name">${channel.name}<small>${dollars(cost)} · up to ${campaignCapacity(channel, challenge)} accounts</small></span>
       <span class="play-impact">${impact}</span>
       <span class="play-action" aria-hidden="true">${deployed ? '✓' : '+'}</span></button>`;
   }).join('')}</div>`;
@@ -176,11 +217,11 @@ function render() {
 
   document.querySelectorAll('[data-layer]').forEach(button => button.setAttribute('aria-pressed', String(layer === button.dataset.layer)));
   get('map-legend').innerHTML = layer === 'transit' ? '<i class="transit-key"></i> MTA service lines &amp; station entries' :
-    layer === 'events' ? '<i class="events-key"></i> Scenario event windows' :
-      `<i${layer === 'signals' ? ' class="signal-key"' : ''}></i> ${layer === 'signals' ? 'Relevant buying signals' : 'Target account concentration'} <span>· ${fixture ? 'fixture' : 'private cohort'}</span>`;
+    layer === 'events' ? `<i class="events-key"></i> Audience events${challenge.events.some(event => event.competing) ? ' <i class="competition-key"></i> Competing events' : ''}` :
+      `<i${layer === 'signals' ? ' class="signal-key"' : ''}></i> ${layer === 'signals' ? 'Relevant buying signals' : 'Target account concentration'} <span>· ${text(sourceNames[market.source])}</span>`;
   renderTimeline();
   if (!sharedChallenge) {
-    plans[challengeId] = { assumptions, profile, moves, seed, custom: customEvent };
+    plans[challengeId] = { assumptions, profile, moves, seed, custom: customEvent, ...(launchBrief ? { launch: launchBrief } : {}) };
     try { localStorage.setItem(storage, JSON.stringify({ active: challengeId, plans })); } catch { /* Browser storage is optional. */ }
   }
 }
@@ -191,19 +232,19 @@ function renderTimeline() {
     const last = (starts[index + 1] ?? challenge.days + 1) - 1;
     const count = report.campaigns.filter(item => item.phase === wave).length;
     const eventCount = challenge.events.filter(event => event.start <= last && event.end >= day).length;
-    return `<button data-phase="${wave}" aria-pressed="${wave === phase}"><span>WAVE ${wave} <small>DAYS ${day}–${last}</small></span><strong>${count} ${count === 1 ? 'campaign' : 'campaigns'}</strong><small>${eventCount ? `${eventCount} event ${eventCount === 1 ? 'window' : 'windows'}` : 'Open window'}</small></button>`;
+    return `<button data-phase="${wave}" aria-pressed="${wave === phase}"><span>WAVE ${wave} <small>${challenge.start ? dateForDay(challenge.start, day) : `DAYS ${day}–${last}`}</small></span><strong>${count} ${count === 1 ? 'campaign' : 'campaigns'}</strong><small>${eventCount ? `${eventCount} event ${eventCount === 1 ? 'window' : 'windows'}` : 'Open window'}</small></button>`;
   });
   get('phases').innerHTML = waveButtons.join('');
   const range = get('day-range');
   range.max = challenge.days;
-  get('timeline-events').innerHTML = challenge.events.map(event => `<button data-event="${event.district}" data-day="${event.start}" class="event-chip"${event.custom ? ' title="User-provided event assumption"' : ''}><b>${event.start}–${event.end}</b> ${text(event.name)}${event.custom ? ' · custom' : ''}</button>`).join('') +
+  get('timeline-events').innerHTML = challenge.events.map(event => `<button data-event="${event.district}" data-day="${event.start}" class="event-chip${event.competing ? ' event-competing' : ''}"${event.custom ? ' title="User-provided event assumption"' : ''}><b>${event.start}–${event.end}</b> ${text(event.name)}${event.custom ? ' · custom' : ''}</button>`).join('') +
     (sharedChallenge ? '' : `<button id="calendar-button" class="event-chip event-add">${customEvent ? 'Edit custom event' : '+ Add custom event'}</button>`);
   renderPlayhead();
 }
 
 function renderPlayhead() {
   const point = report.series[cursor];
-  get('replay-day').textContent = `Day ${cursor} / ${challenge.days}`;
+  get('replay-day').textContent = challenge.start && cursor ? dateForDay(challenge.start, cursor) : `Day ${cursor} / ${challenge.days}`;
   get('day-range').value = cursor;
   get('replay-result').textContent = `${rounded(point.realized)} sampled · ${rounded(point.pipeline)} expected · ${rounded(point.spent)} spent`;
   get('replay-button').innerHTML = replay ? 'Pause replay' : `${icon('run')} Replay launch`;
@@ -236,9 +277,11 @@ function selectDistrict(id) {
 
 const dialog = get('dialog');
 function openDialog(title, body) {
-  dialog.classList.toggle('wide-dialog', title === 'Strategy desk');
-  dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${title}</h2><button class="icon-button" data-close aria-label="Close dialog">${icon('close')}</button></div>${body}`;
-  if (!dialog.open) dialog.showModal();
+  dialog.classList.toggle('wide-dialog', title === 'Strategy desk' || title === 'Evidence lab');
+  dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title" tabindex="-1">${title}</h2><button class="icon-button" data-close aria-label="Close dialog">${icon('close')}</button></div>${body}`;
+  if (dialog.open) get('dialog-title').focus();
+  else dialog.showModal();
+  dialog.scrollTop = 0;
 }
 dialog.addEventListener('close', () => {
   if (!dialog.open) stopStrategy();
@@ -250,10 +293,12 @@ function stopStrategy() {
 }
 
 function showStrategist() {
+  stopReplay();
+  renderPlayhead();
   stopStrategy();
   openDialog('Strategy desk', strategySetup({
     budget: assumptions.budget,
-    source: market.source,
+    source: market.source, checkpoint: cursor < challenge.days ? cursor : 0,
     accounts: new Set(Object.values(market.districts).flatMap(row => row.accounts.map(account => account.id))).size,
     ...strategySettings,
   }));
@@ -304,7 +349,8 @@ function runStrategist(form) {
         `Testing the best plans found across ${number.format(evaluated)} candidates…` :
         `${number.format(evaluated)} campaign plans evaluated…`;
     });
-    worker.postMessage({ challenge, challengeId, assumptions, market, stations: stationByDistrict, current: moves, ...strategySettings });
+    worker.postMessage({ challenge, challengeId, assumptions, market, stations: stationByDistrict, current: moves,
+      after: form.checkpoint === 'on' ? cursor : 0, ...strategySettings });
   } catch {
     showError('The strategy search is unavailable in this browser.');
   }
@@ -317,7 +363,8 @@ function showCompare() {
   const high = Math.max(assumptions.target, ...forecasts.map(row => row.pipeline));
   const goalPosition = Math.min(99.8, 100 * assumptions.target / high);
   openDialog('Compare strategies', `
-    <p class="dialog-intro">${challenge.brief} All rows use the same account cohort and conversion assumptions.</p>
+    <p class="dialog-intro">${text(challenge.brief)} All rows use the same account cohort and conversion assumptions.</p>
+    <div class="comparison-actions"><button class="secondary" data-plan-action="lab">Open evidence lab</button></div>
     <div class="compare-list">${forecasts.map(row => `
       <article class="comparison"><div class="comparison-top"><strong>${row.name}</strong><span>${dollars(row.pipeline)}</span></div>
       <div class="comparison-track"><div class="progress"><i style="width:${100 * row.pipeline / high}%"></i></div><span style="left:${goalPosition}%"></span></div>
@@ -325,6 +372,63 @@ function showCompare() {
       ${challenge.presets[row.id] ? `<button class="secondary" data-preset="${row.id}">Load plan ${icon('arrow')}</button>` : ''}</div>
       </article>`).join('')}</div>
     <p class="dialog-note"><span class="goal-key"></span> ${dollars(assumptions.target)} goal. Event fit, campaign date, capacity, and follow-up determine outcomes. Goal chance assumes independent outcomes across companies at these rates.</p>`);
+}
+
+function showLab() {
+  if (!moves.length) {
+    openDialog('Evidence lab', '<p class="dialog-intro">Schedule a campaign first. The lab compares the same plan under four changes to its evidence.</p>');
+    return;
+  }
+  openDialog('Evidence lab', labView(evidenceLab({ market: activeMarket(), profile, moves, assumptions, challenge, stations: stationByDistrict }),
+    sourceNames[market.source]));
+}
+
+function showCohort() {
+  const detail = activeMarket().source === 'empty' ? 'Add a first-party cohort or compile a ZoomInfo snapshot in the authorized local workflow.' :
+    `${sourceNames[activeMarket().source]} is active. Companies must meet the target profile before entering the plan.`;
+  openDialog('Account cohort', `<p class="dialog-intro">${text(detail)}</p>
+    <div class="planning-menu">
+      <button class="secondary" data-plan-action="request">Download ZoomInfo cohort request</button>
+      <button class="secondary" data-plan-action="cohort-import">Import first-party cohort CSV</button>
+      ${privateMarket ? `<button class="secondary" data-toggle-market>${founderSource === 'zoominfo' ? 'Use first-party cohort' : 'Use local ZoomInfo snapshot'}</button>` : ''}
+    </div><p class="dialog-note">The request includes district ZIPs, buyer role, and company filters. Run it in an authorized ZoomInfo client. <a href="https://github.com/stephenstilwell/gtm-city/blob/main/docs/planning.md" target="_blank" rel="noreferrer">Local integration guide</a></p>`);
+}
+
+function importPlanning(kind) {
+  openDialog(kind === 'cohort' ? 'First-party account cohort' : 'Observed CRM outcomes',
+    importSetup(kind, kind === 'cohort' ? Boolean(founderCohort) : observed.length > 0));
+}
+
+function planningAction(action) {
+  if (action === 'launch' && !sharedChallenge) openDialog('Launch brief', launchSetup(launchBrief && { ...launchBrief, profile }));
+  if (action === 'lab') showLab();
+  if (action === 'guests') openDialog('Invitation brief', guestView(report.campaigns.filter(item => item.invitees), challenge, market));
+  if (action === 'cohort' && launchBrief) showCohort();
+  if (action === 'cohort-import' && launchBrief) importPlanning('cohort');
+  if (action === 'outcomes' && launchBrief) {
+    if (observed.length) openDialog('Observed CRM outcomes', outcomesView(calibrateOutcomes(observed)));
+    else importPlanning('outcomes');
+  }
+  if (action === 'outcomes-import' && launchBrief) importPlanning('outcomes');
+  if (action === 'request' && launchBrief) {
+    download(JSON.stringify(cohortRequest(launchBrief, profile), null, 2), 'gtm-city-zoominfo-request.json', 'application/json');
+  }
+  if (action === 'calibrate' && launchBrief && observed.length) {
+    const rates = Object.fromEntries(calibrateOutcomes(observed).map(row => [row.channel, row.applied]));
+    assumptions = validAssumptions({ ...assumptions, ...rates });
+    render();
+    dialog.close();
+    announce('Applied the aggregate CRM conversion estimates.');
+  }
+  if (action === 'remove-cohort') {
+    founderCohort = undefined;
+    render();
+    showCohort();
+  }
+  if (action === 'remove-outcomes') {
+    observed = [];
+    importPlanning('outcomes');
+  }
 }
 
 function showCalendar() {
@@ -336,10 +440,11 @@ function showCalendar() {
       <label>Event name<input name="name" maxlength="64" value="${text(entry.name)}" placeholder="e.g. Partner summit"></label>
       <label>District<select name="district">${districts.map(item => `<option value="${item.id}"${entry.district === item.id ? ' selected' : ''}>${item.name}</option>`).join('')}</select></label>
       <label>Audience sector<select name="sector">${Object.entries(sectors).map(([id, label]) => `<option value="${id}"${entry.sector === id ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+      <label>Event effect<select name="competing"><option value="false">Audience opportunity</option><option value="true"${entry.competing ? ' selected' : ''}>Competing event</option></select></label>
       <label>Visiting share (%)<input name="guests" type="number" min="0" max="60" value="${entry.guests}" required></label>
       <label>Start day<input name="start" type="number" min="1" max="${challenge.days}" value="${entry.start}" required></label>
       <label>End day<input name="end" type="number" min="1" max="${challenge.days}" value="${entry.end}" required></label>
-    </div><p class="dialog-note">Visiting share is the assumed percentage of eligible accounts from other districts that attend.</p>
+    </div><p class="dialog-note">Visiting share applies to audience opportunities. A competing event assumes a 35% qualified-response haircut at full overlap.</p>
     <div class="dialog-actions">${customEvent ? '<button type="button" class="secondary" data-remove-event>Remove event</button>' : ''}
       <button class="primary" type="submit">Apply event</button></div></form>`);
 }
@@ -355,10 +460,12 @@ function showShare() {
 }
 
 function showAssumptions() {
-  const labels = { budget: 'Starting budget ($)', target: 'Pipeline goal ($)', acv: 'Average contract value ($)', conversion: 'Overall conversion (%)' };
+  const labels = launchBrief ? { conversion: 'Overall conversion (%)' } :
+    { budget: 'Starting budget ($)', target: 'Pipeline goal ($)', acv: 'Average contract value ($)', conversion: 'Overall conversion (%)' };
   const input = (key, label) => `<label>${label}<input required type="number" min="${key === 'budget' ? Math.max(bounds[key][0], report.spent) : bounds[key][0]}" max="${bounds[key][1]}" step="1" name="${key}" value="${assumptions[key]}"></label>`;
   openDialog('Scenario assumptions', `
-    <p class="dialog-intro">Edit planning inputs. A budget below your current spend requires removing campaigns first.</p>
+    <p class="dialog-intro">${launchBrief ? 'Change conversion rates here. Edit the launch brief to change the budget, goal, or contract value.' :
+      'Edit planning inputs. A budget below your current spend requires removing campaigns first.'}</p>
     <form id="assumptions-form"><div class="input-grid">${Object.entries(labels).map(([key, label]) => input(key, label)).join('')}</div>
     <details class="channel-inputs"><summary>Channel effectiveness</summary><p>100% uses the scenario’s base rates. Set a channel to 0% to model no contribution.</p>
     <div class="input-grid">${channels.map(channel => input(channel.id, `${channel.name} (%)`)).join('')}</div></details>
@@ -386,7 +493,7 @@ function showEvidence() {
     return ages.length ? [{ kind, label, count: ages.length, recent: Math.min(...ages) }] : [];
   });
   openDialog(`${district.name} evidence`, `
-    <p class="dialog-intro">${cohort.count} of ${cohort.available} district accounts match your profile. Campaign priority uses the newest qualifying trigger per account. ${market.source === 'fixture' ? 'This is a demonstration cohort.' : 'This is a private ZoomInfo sample.'}</p>
+    <p class="dialog-intro">${cohort.count} of ${cohort.available} district accounts match your profile. Campaign priority uses the newest qualifying trigger per account. ${text(sourceNames[market.source])}.</p>
     ${summaries.length ? `<ul class="trigger-list">${summaries.map(row =>
       `<li><strong>${row.label}</strong><span>${row.count} ${row.count === 1 ? 'account' : 'accounts'} · newest ${row.recent}d before capture${profile.trigger && profile.trigger !== row.kind ? ' · outside selected trigger' : ''}</span></li>`).join('')}</ul>`
       : '<p class="empty">No supported recent trigger appears in the selected cohort.</p>'}
@@ -399,7 +506,8 @@ function planBrief() {
     events: forecast(moves, { challenge: { ...challenge, events: [] }, summary: true }).pipeline,
     signals: forecast(moves, { signalBlind: true, summary: true }).pipeline,
   };
-  return buildBrief({ challenge, market, report, stresses, assumptions, stations: stationByDistrict, date: asOf });
+  return buildBrief({ challenge, market, report, stresses, assumptions, stations: stationByDistrict, date: asOf,
+    launch: launchBrief, observed: launchBrief ? calibrateOutcomes(observed) : [] });
 }
 
 function showBrief() {
@@ -407,35 +515,43 @@ function showBrief() {
   openDialog('Launch playbook', `
     <p class="dialog-intro">${text(brief.source)} Expected pipeline ${dollars(report.pipeline)} · ${text(chance(report.goalChance))} modeled goal chance · ${dollars(brief.floor)} downside.</p>
     <div class="brief-campaigns">${brief.campaigns.length ? brief.campaigns.map(item => `<article>
-      <span>DAY ${item.day} · ${text(item.districtName)} · ${dollars(item.cost)}</span><strong>${item.channel.name}</strong>
+      <span>${dateForDay(challenge.start, item.day) || `DAY ${item.day}`} · ${text(item.districtName)} · ${dollars(item.cost)}</span><strong>${item.channel.name}</strong>
       <p>${text(item.evidence)}</p><p><b>${item.channel.owner}</b> · ${item.next}</p><p><b>Measure</b> ${item.channel.metric}</p>
       </article>`).join('') : '<p>Add a campaign to produce a dated playbook.</p>'}</div>
     <div class="dialog-actions">${market.source === 'fixture' ? '<button class="secondary" data-share-challenge>Share challenge</button>' : ''}
       <button class="primary" data-download>Download Markdown</button></div>`);
 }
 
-function downloadBrief() {
+function download(content, filename, mime) {
   const link = document.createElement('a');
-  const url = URL.createObjectURL(new Blob([planBrief().md], { type: 'text/markdown;charset=utf-8' }));
+  const url = URL.createObjectURL(new Blob([content], { type: mime }));
   link.href = url;
-  link.download = `gtm-city-${challengeId}-playbook.md`;
+  link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function showSources() {
+  const details = {
+    fixture: 'Accounts, buying signals, industry mix and event windows are fictional scenario inputs.',
+    crm: 'Account membership, role hints and trigger dates were supplied by the planner. The importer aliases account keys in this tab.',
+    empty: 'No account evidence is loaded. Import a first-party cohort or use an authorized local ZoomInfo snapshot.',
+    zoominfo: `Captured ${text(market.capturedAt)} · ${market.geography === 'hq-zip' ? 'mapped by exact company HQ ZIPs' : 'matched by domain with operator-assigned districts'}. Cohort results reflect the sample and its captured triggers.`,
+  };
+  const usePrivate = challengeId === 'founder' ? founderSource !== 'zoominfo' : rawMarket === demo;
   openDialog('Data & model', `<dl class="sources">
     <dt>Verified public data</dt><dd>NYC shoreline and streets, a sample of public building outlines and reported roof heights, and MTA service geometry, stations and historical estimated entries. Colored columns show the selected lens metric. <a href="https://data.ny.gov/d/wujg-7c2s" target="_blank" rel="noreferrer">MTA ridership data</a></dd>
-    <dt>${market.source === 'fixture' ? 'Demonstration fixtures' : 'Private ZoomInfo snapshot'}</dt><dd>${market.source === 'fixture' ? 'Accounts, buying signals, industry mix and event windows are fictional scenario inputs. The private connector can replace the fixtures with a licensed cohort.' : `Captured ${text(market.capturedAt)} · ${market.geography === 'hq-zip' ? 'mapped by exact company HQ ZIPs' : 'matched by domain with operator-assigned districts'}. Cohort results reflect the sample and its captured triggers.`}</dd>
+    <dt>${sourceNames[market.source]}</dt><dd>${details[market.source]}</dd>
     <dt>Geographic inference</dt><dd>District markers are planning anchors. The nearest MTA complex supplies local transit context. Account and signal counts come from the selected cohort.</dd>
     <dt>Planning assumptions and simulated outcomes</dt><dd>Campaign rates, event windows, guest overlap and follow-up effects are assumptions. The 10th–90th percentile interval and goal chance assume independent outcomes across companies. A replay is one reproducible draw from those modeled outcomes.</dd>
-    </dl>${privateMarket && !sharedChallenge ? `<div class="dialog-actions"><button class="primary" data-toggle-market>${rawMarket === demo ? 'Use private ZoomInfo snapshot' : 'Use demo cohorts'}</button></div>` : ''}`);
+    </dl>${privateMarket && !sharedChallenge ? `<div class="dialog-actions"><button class="primary" data-toggle-market>${usePrivate ? 'Use private ZoomInfo snapshot' : challengeId === 'founder' ? 'Use first-party cohort' : 'Use demo cohorts'}</button></div>` : ''}`);
 }
 
 document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   const { play, remove, preset } = button.dataset;
+  if (button.dataset.planAction) planningAction(button.dataset.planAction);
   if (button.id === 'compare-button') showCompare();
   if (button.id === 'calendar-button' && !sharedChallenge) showCalendar();
   if ('removeEvent' in button.dataset) {
@@ -478,15 +594,19 @@ document.addEventListener('click', event => {
     dialog.close();
   }
   if (button.id === 'assumptions-button') showAssumptions();
-  if ((button.id === 'icp-button' || button.id === 'icp-button-dialog') && !sharedChallenge) showIcp();
+  if ((button.id === 'icp-button' || button.id === 'icp-button-dialog') && !sharedChallenge) {
+    if (challengeId === 'founder') planningAction('launch');
+    else showIcp();
+  }
   if (button.id === 'evidence-button') showEvidence();
   if (button.id === 'brief-button') showBrief();
-  if ('download' in button.dataset) downloadBrief();
+  if ('download' in button.dataset) download(planBrief().md, `gtm-city-${challengeId}-playbook.md`, 'text/markdown;charset=utf-8');
   if (['sources-button', 'footer-sources', 'source-badge'].includes(button.id)) showSources();
   if (button.id === 'clear-button') setPlan([], 'Campaign plan cleared.');
   if ('close' in button.dataset) dialog.close();
   if ('toggleMarket' in button.dataset && !sharedChallenge) {
-    rawMarket = rawMarket === demo ? privateMarket : demo;
+    if (challengeId === 'founder') founderSource = founderSource === 'zoominfo' ? 'crm' : 'zoominfo';
+    else rawMarket = rawMarket === demo ? privateMarket : demo;
     dialog.close();
     render();
   }
@@ -540,13 +660,27 @@ document.addEventListener('click', event => {
     dialog.close();
   }
 });
-document.addEventListener('change', event => {
+document.addEventListener('change', async event => {
+  if (event.target.id === 'planning-file') {
+    const form = event.target.form;
+    const file = event.target.files[0];
+    if (!file) return;
+    form.querySelector('.strategy-error')?.remove();
+    try {
+      if (file.size > 200000) throw new Error('Select a CSV under 200 KB.');
+      form.elements.csv.value = await file.text();
+    } catch (error) {
+      form.insertAdjacentHTML('beforeend', `<p class="strategy-error" role="alert">${text(error.message)}</p>`);
+    }
+    return;
+  }
   if (event.target.id === 'district-select') selectDistrict(event.target.value);
   if (event.target.id === 'challenge-select') selectChallenge(event.target.value);
   if (event.target.dataset.schedule != null) {
     const index = Number(event.target.dataset.schedule);
     const next = moves.map((move, position) => position === index ? [move[0], move[1], Number(event.target.value)] : move);
-    setPlan(next, 'Campaign timing updated.');
+    if (validMoves(next, assumptions.budget, challenge).length === moves.length) setPlan(next, 'Campaign timing updated.');
+    else { render(); announce('That wave is full. Choose another wave or remove a campaign.'); }
     document.querySelector(`[data-schedule="${index}"]`)?.focus();
   }
 });
@@ -556,6 +690,40 @@ get('day-range').addEventListener('input', event => {
   renderPlayhead();
 });
 document.addEventListener('submit', event => {
+  if (event.target.id === 'launch-form' || event.target.id === 'planning-import') {
+    event.preventDefault();
+    const form = event.target;
+    const input = Object.fromEntries(new FormData(form));
+    form.querySelector('.strategy-error')?.remove();
+    try {
+      if (form.id === 'launch-form') {
+        const plan = validLaunch({ ...input, name: profile.name });
+        if (!plan) throw new Error('Check the launch date, commercial fields, and numeric limits.');
+        const existing = plans.founder;
+        const committed = existing?.moves ?? [];
+        if (validMoves(committed, plan.budget, launchChallenge(plan)).length !== committed.length) {
+          throw new Error('Existing campaigns exceed the new budget or team capacity. Adjust the plan first.');
+        }
+        plans.founder = { ...existing, launch: plan, profile: plan.profile,
+          assumptions: { ...existing?.assumptions, budget: plan.budget, target: plan.target, acv: plan.acv } };
+        selectChallenge('founder');
+        dialog.close();
+        announce('Launch brief saved.');
+      } else if (form.dataset.kind === 'cohort') {
+        founderCohort = parseCohort(input.csv);
+        founderSource = 'crm';
+        render();
+        dialog.close();
+        announce('First-party cohort imported for this tab.');
+      } else {
+        observed = parseOutcomes(input.csv);
+        openDialog('Observed CRM outcomes', outcomesView(calibrateOutcomes(observed)));
+      }
+    } catch (error) {
+      form.insertAdjacentHTML('beforeend', `<p class="strategy-error" role="alert">${text(error.message)}</p>`);
+    }
+    return;
+  }
   if (event.target.id === 'calendar-form') {
     event.preventDefault();
     event.target.querySelector('.strategy-error')?.remove();
@@ -582,7 +750,7 @@ document.addEventListener('submit', event => {
   const form = Object.fromEntries(new FormData(event.target));
   stopReplay();
   if (event.target.id === 'icp-form') profile = validateIcp(form);
-  else assumptions = validAssumptions(form);
+  else assumptions = validAssumptions({ ...assumptions, ...form });
   render();
   dialog.close();
   announce('Planning inputs updated.');
@@ -610,13 +778,14 @@ Promise.all([geo, optionalMapData('./data/routes.json'), optionalMapData('./data
     get('pitch-button').setAttribute('aria-pressed', String(map.navigate('pitch')));
   }
   render();
-}).catch(() => { get('map-error').hidden = false; }).finally(() => { get('strategist-button').disabled = false; });
+}).catch(() => { get('map-error').hidden = false; }).finally(() => { mapReady = true; render(); });
 
 if (['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) {
   fetch('./private/market', { cache: 'no-store' }).then(response => response.ok ? response.json() : null).then(snapshot => {
     if (snapshot?.source === 'zoominfo') privateMarket = snapshot;
     if (privateMarket && !sharedChallenge && new URLSearchParams(location.search).has('private')) {
-      rawMarket = privateMarket;
+      if (challengeId === 'founder') founderSource = 'zoominfo';
+      else rawMarket = privateMarket;
       render();
     }
   }).catch(() => {});

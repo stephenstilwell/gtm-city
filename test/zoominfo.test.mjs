@@ -73,3 +73,30 @@ test('private snapshots use a common alias for children and their matched parent
   assert.equal(snapshot.districts.flatiron.accounts[0].group, group);
   assert.doesNotMatch(JSON.stringify(snapshot), /19553202|59819368|32877123/);
 });
+
+test('contact preview yields role coverage without retaining names, contact IDs or titles', () => {
+  const company = { id: '102', attributes: { zipCode: '10010', name: 'Example Company', website: 'https://example.com' } };
+  const guestIndex = {};
+  const roles = [
+    { id: 'secret-contact', attributes: { company: { id: 102 }, firstName: 'Iris', jobTitle: 'VP of Engineering' } },
+    { attributes: { zoominfoCompanyId: '102', jobTitle: 'Chief Financial Officer' } },
+    { attributes: { company: { id: 103 }, jobTitle: 'VP of Partnerships' } },
+  ];
+  const snapshot = buildSnapshot(null, [company], [], new Date(), [], { contactRecords: roles, guestIndex });
+  assert.deepEqual(snapshot.districts.flatiron.accounts[0].roles, ['economic', 'technical']);
+  assert.doesNotMatch(JSON.stringify(snapshot), /Example Company|Engineering|secret-contact|Iris/);
+  assert.equal(guestIndex['private-1'].domain, 'example.com');
+});
+
+test('a temporary test token can verify company access in one search request', async () => {
+  let calls = 0;
+  const result = await searchDomains([{ domain: 'example.com' }], { accessToken: ' sample-token ' }, async (url, options) => {
+    calls++;
+    assert.equal(url.pathname, '/gtm/data/v1/companies/search');
+    assert.equal(options.headers.Authorization, 'Bearer sample-token');
+    assert.equal(JSON.parse(options.body).data.attributes.companyWebsite, 'example.com');
+    return Response.json({ data: [] });
+  });
+  assert.deepEqual(result, []);
+  assert.equal(calls, 1);
+});

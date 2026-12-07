@@ -78,6 +78,15 @@ async function run() {
     return result.result.value;
   }
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const choose = (selector, value) => evaluate(`{
+    const control = document.querySelector(${JSON.stringify(selector)});
+    control.value = ${JSON.stringify(value)};
+    control.dispatchEvent(new Event('change', { bubbles: true }));
+  }`);
+  const submitCsv = csv => evaluate(`{
+    document.querySelector('#planning-import textarea').value = ${JSON.stringify(csv)};
+    document.querySelector('#planning-import').requestSubmit();
+  }`);
   async function capture(name) {
     const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
     await writeFile(join(local, name + '.png'), Buffer.from(data, 'base64'));
@@ -184,6 +193,59 @@ async function run() {
   assert.match(await evaluate("document.querySelector('#move-count').textContent"), /3 MOVES/);
   assert.equal(await evaluate("document.querySelector('#assumptions-button').disabled"), false);
 
+  await choose('#challenge-select', 'table');
+  await capture('founders-table');
+  await click('[data-plan-action="guests"]');
+  assert.equal(await evaluate("document.querySelectorAll('.guest-table tbody tr').length"), 12);
+  await capture('invitation-brief');
+  await click('[data-close]');
+  await click('[data-plan-action="lab"]');
+  assert.equal(await evaluate("document.querySelectorAll('[data-lab-case]').length"), 5);
+  assert.notEqual(await evaluate("document.querySelector('[data-lab-case=full] .comparison-top span').textContent"),
+    await evaluate("document.querySelector('[data-lab-case=signal] .comparison-top span').textContent"));
+  await capture('evidence-lab');
+  await click('[data-close]');
+
+  await choose('#challenge-select', 'founder');
+  await click('[data-plan-action="launch"]');
+  await capture('launch-brief');
+  await evaluate(`{
+    const form = document.querySelector('#launch-form');
+    form.elements.product.value = 'Risk analytics';
+    form.elements.buyer.value = 'Risk leader';
+    form.elements.objective.value = 'Qualify five pilots';
+    form.elements.start.value = '2027-01-11';
+    form.elements.dinnerCost.value = '3800';
+    form.requestSubmit();
+  }`);
+  assert.match(await evaluate("document.querySelector('#planning-rail').textContent"), /Risk analytics.*2027-01-11/s);
+  assert.equal(await evaluate("document.querySelector('#strategist-button').disabled"), true);
+  await click('[data-plan-action="cohort"]');
+  await click('[data-plan-action="request"]');
+  const request = await evaluate("fetch(window.downloadHref).then(response => response.json())");
+  assert.equal(request.product, 'Risk analytics');
+  assert.equal(request.limits.initiallyRedeem, false);
+  await click('[data-plan-action="cohort-import"]');
+  await submitCsv('district,account_key,sector,size,group_key,trigger,age_days,role\nflatiron,A101,software,mid,,expansion,12,economic\nflatiron,A102,finance,mid,,,,technical\nflatiron,A103,finance,mid,,,,economic');
+  assert.equal(await evaluate("document.querySelector('#source-badge').textContent"), 'FIRST-PARTY COHORT');
+  assert.equal(await evaluate("document.querySelector('#strategist-button').disabled"), false);
+  await click('[data-plan-action="outcomes"]');
+  await submitCsv('channel,accounts_reached,qualified_opportunities,closed_won,spend_usd\ndinner,60,8,2,12600');
+  assert.match(await evaluate("document.querySelector('.planning-table').textContent"), /8 \/ 60.*13\.3%/s);
+  await click('[data-plan-action="calibrate"]');
+  await click('[data-phase="1"]');
+  await click('[data-play="dinner"]');
+  await click('#brief-button');
+  assert.equal(await evaluate("Boolean(document.querySelector('[data-share-challenge]'))"), false);
+  await click('[data-download]');
+  const founderExport = await evaluate("fetch(window.downloadHref).then(response => response.text())");
+  assert.match(founderExport, /2027-01-11 · Executive dinner/);
+  assert.match(founderExport, /\$3,800/);
+  assert.match(founderExport, /Observed CRM input.*8 qualified of 60 reached/s);
+  assert.doesNotMatch(founderExport, /A101|A102|A103/);
+  await click('[data-close]');
+  await choose('#challenge-select', 'launch');
+
   if (privateMode) {
     const blocked = await fetch(privatePath, { headers: { 'Sec-Fetch-Site': 'cross-site' } });
     assert.equal(blocked.status, 404);
@@ -192,6 +254,7 @@ async function run() {
     const cohort = await evaluate("fetch('/private/market').then(response => response.json())");
     assert.equal(cohort.source, 'zoominfo');
     assert.ok(Object.values(cohort.districts).some(district => district.count));
+    assert.equal((await fetch(siteFile('.local/guest-index.json'))).status, 404);
     await click('#brief-button');
     assert.equal(await evaluate("Boolean(document.querySelector('[data-share-challenge]'))"), false);
     await click('[data-close]');
@@ -220,6 +283,14 @@ async function run() {
     }
     await click('#sources-button');
     await click('[data-toggle-market]');
+    await choose('#challenge-select', 'founder');
+    await click('[data-plan-action="cohort"]');
+    await click('[data-toggle-market]');
+    assert.equal(await evaluate("document.querySelector('#source-badge').textContent"), 'PRIVATE ZOOMINFO');
+    await click('[data-plan-action="lab"]');
+    assert.match(await evaluate("document.querySelector('#dialog .dialog-intro').textContent"), /Private ZoomInfo · Modeled qualified pipeline/);
+    await click('[data-close]');
+    await choose('#challenge-select', 'launch');
   }
 
   await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
@@ -238,8 +309,13 @@ async function run() {
   assert.ok(await evaluate("document.querySelector('[data-strategy-load]').getBoundingClientRect().bottom <= innerHeight"));
   await capture('strategist-mobile');
   await click('[data-close]');
+  await choose('#challenge-select', 'founder');
+  await click('[data-plan-action="launch"]');
+  assert.ok(await evaluate("document.querySelector('#dialog').scrollWidth <= document.querySelector('#dialog').clientWidth + 2"));
+  await capture('launch-mobile');
+  await click('[data-close]');
   assert.deepEqual(errors, []);
-  console.log('Browser smoke passed. Screenshots include the optimizer, 3D map, replay, and mobile results.');
+  console.log('Browser smoke passed for the map, optimizer, launch brief, cohort and CRM imports, invitation brief, exports, and mobile.');
 }
 
 try {

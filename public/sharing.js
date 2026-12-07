@@ -4,13 +4,14 @@ import { validAssumptions, validMoves } from './model.js';
 const prefix = '#challenge=';
 
 function playable(input) {
-  if (!input || typeof input.challengeId !== 'string' || !Object.hasOwn(challenges, input.challengeId) ||
+  if (!input || typeof input.challengeId !== 'string' || input.challengeId === 'founder' || !Object.hasOwn(challenges, input.challengeId) ||
       !Array.isArray(input.moves) || input.moves.length > 32) return null;
   const challenge = challenges[input.challengeId];
   const assumptions = validAssumptions(input.assumptions);
   const { sector, size, trigger, strict } = validateIcp(input.profile);
   const custom = validateCustomEvent(input.custom, challenge);
-  const event = custom && { district: custom.district, sector: custom.sector, start: custom.start, end: custom.end, guests: custom.guests };
+  const event = custom && { district: custom.district, sector: custom.sector, start: custom.start, end: custom.end,
+    guests: custom.guests, competing: custom.competing };
   return {
     challengeId: input.challengeId, assumptions, profile: { sector, size, trigger, strict },
     moves: validMoves(input.moves, assumptions.budget, challenge),

@@ -22,6 +22,7 @@ export const presets = {
 export const sectors = { software: 'Software & IT', finance: 'Finance & fintech', enterprise: 'Business services', other: 'Other / unknown' };
 export const sizeBands = { small: 'Under 100', mid: '100–499', large: '500+', unknown: 'Unknown' };
 export const triggers = { intent: 'Research intent', expansion: 'Expansion', leadership: 'Leadership change', partnership: 'Partnership', launch: 'Product launch' };
+export const buyerRoles = { economic: 'Budget owner', technical: 'Technical evaluator', operator: 'Operational champion', partner: 'Partner or introducer' };
 
 export const challenges = {
   launch: {
@@ -63,6 +64,27 @@ export const challenges = {
       { district: 'hudson', name: 'Fintech Partner Forum', start: 11, end: 15, sectors: ['finance', 'software'] },
     ],
   },
+  table: {
+    name: 'The Founder’s Table', title: 'Make every seat count.', days: 24, focus: 'flatiron',
+    budget: 12000, target: 450000, acv: 75000, waveCapacity: 2,
+    brief: 'Twelve buyer seats, two hosts and four launch waves. Commit only what your team can follow up.',
+    initial: [['flatiron', 'dinner', 2]], icp: { sector: 'software' },
+    costs: { dinner: 4200, sprint: 3000 }, capacity: { dinner: 12 }, guestRole: 'economic',
+    presets: {
+      reach: { name: 'Fill the room', moves: [['flatiron', 'dinner', 2], ['midtown', 'dinner', 3], ['fidi', 'sprint', 3]] },
+      layered: { name: 'Invite and follow through', moves: [['flatiron', 'dinner', 2], ['flatiron', 'sprint', 3], ['midtown', 'sprint', 2]] },
+    },
+    events: [
+      { district: 'flatiron', name: 'Founders & finance roundtable', start: 7, end: 11, sectors: ['software', 'finance'] },
+      { district: 'flatiron', name: 'Competing operator summit', start: 13, end: 17, sectors: ['software'], competing: true },
+      { district: 'midtown', name: 'Operators’ forum', start: 13, end: 16, sectors: ['software', 'enterprise'], guestRate: 0.12 },
+    ],
+  },
+  founder: {
+    name: 'My launch plan', title: 'Plan your NYC launch.', days: 30, focus: 'flatiron',
+    budget: 25000, target: 1000000, acv: 50000, initial: [], presets: {}, events: [],
+    brief: 'Plan against your own dates, spending limits, and evidence.',
+  },
 };
 
 export function phaseStarts(challenge) {
@@ -71,6 +93,10 @@ export function phaseStarts(challenge) {
 
 export function campaignCost(channel, challenge = challenges.launch) {
   return challenge.costs?.[channel.id] ?? channel.cost;
+}
+
+export function campaignCapacity(channel, challenge = challenges.launch) {
+  return challenge.capacity?.[channel.id] ?? channel.capacity;
 }
 
 function allowed(value, choices) {
@@ -93,13 +119,14 @@ export function validateCustomEvent(input, challenge) {
   const start = Number(input.start);
   const end = Number(input.end);
   const guests = Number(input.guests);
+  const competing = input.competing === true || input.competing === 'true';
   if (![start, end, guests].every(Number.isInteger) ||
       start < 1 || start > end || end > challenge.days || guests < 0 || guests > 60) return null;
   return {
-    id: `custom/${input.district}/${input.sector}/${start}/${end}/${guests}`,
+    id: `custom/${input.district}/${input.sector}/${start}/${end}/${guests}${competing ? '/competing' : ''}`,
     name: typeof input.name === 'string' && input.name.trim() ? input.name.trim().slice(0, 64) : 'Custom event',
     district: input.district, sector: input.sector, sectors: [input.sector], start, end, guests,
-    guestRate: guests / 100, custom: true,
+    guestRate: competing ? 0 : guests / 100, custom: true, competing,
   };
 }
 
@@ -125,7 +152,7 @@ export function applyIcp(market, profile = {}) {
   };
 }
 
-export function makeFixture() {
+export function makeFixture({ related = false } = {}) {
   const mix = {
     midtown: ['software', 'software', 'enterprise', 'finance'],
     hudson: ['finance', 'finance', 'software', 'enterprise'],
@@ -142,6 +169,8 @@ export function makeFixture() {
         id: `${district.id}-${i + 1}`,
         sector: mix[district.id][i % mix[district.id].length],
         size: ['small', 'mid', 'large'][(i * 7 + Math.floor(i / 4)) % 3],
+        roles: [Object.keys(buyerRoles)[(i * 3 + Math.floor(i / 7)) % 4]],
+        ...(related && i < 6 ? { group: `demo-parent-${Math.floor(i / 2)}` } : {}),
         evidence: i < district.ready ? [{
           kind: Object.keys(triggers)[i % 5],
           age: (i * 7 + 3) % 48,

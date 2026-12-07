@@ -3,17 +3,19 @@ import { stressCases } from './strategist.js';
 import { chance, dollars, number, signed, text } from './format.js';
 
 const objectives = { pipeline: 'Highest pipeline', resilient: 'Strongest downside', lean: 'Capital efficient' };
+const sources = { zoominfo: 'Private ZoomInfo cohort', fixture: 'Demo cohorts', crm: 'First-party cohort', empty: 'Add account evidence' };
 
-export function strategySetup({ budget, source, accounts, reserve, keep, waveLimit }) {
+export function strategySetup({ budget, source, accounts, reserve, keep, waveLimit, checkpoint }) {
   return `
     <p class="dialog-intro">Test campaign combinations across districts and launch waves. Compare the best plans found with your current plan under the same assumptions.</p>
-    <div class="strategy-inputs"><span>${dollars(budget)} capital</span><span>${number.format(accounts)} eligible companies</span><span>${source === 'zoominfo' ? 'Private ZoomInfo cohort' : 'Demo cohorts'}</span></div>
+    <div class="strategy-inputs"><span>${dollars(budget)} capital</span><span>${number.format(accounts)} eligible companies</span><span>${sources[source]}</span></div>
     <form id="strategy-form">
       <div class="input-grid"><label>Capital to hold in reserve
       <select name="reserve">${[0, 10, 20, 25].map(value => `<option value="${value}"${value === reserve ? ' selected' : ''}>${value}%</option>`).join('')}</select></label>
       <label>Campaigns your team can launch per wave
       <select name="waveLimit">${[0, 1, 2, 3].map(value => `<option value="${value}"${value === waveLimit ? ' selected' : ''}>${value || 'No added limit'}</option>`).join('')}</select></label></div>
       <label class="check-row"><input type="checkbox" name="keep"${keep ? ' checked' : ''}> Keep my scheduled campaigns in every candidate plan</label>
+      ${checkpoint ? `<label class="check-row"><input type="checkbox" name="checkpoint"> Replan after day ${checkpoint} and keep launches through that day</label>` : ''}
       <details class="strategy-method"><summary>What the strategist tests</summary>
       <ul>${stressCases.map(item => `<li><strong>${item.label}.</strong> ${item.description}</li>`).join('')}</ul>
       <p>The search runs on this device and uses the existing campaign model. Results reflect your inputs, the active cohort, and the current event calendar.</p></details>
@@ -34,7 +36,7 @@ export function strategyResults(result, active) {
     const evidence = [
       `${move.reached} account slots`, move.matched ? `${move.matched} with matching triggers` : '',
       move.warm ? `${move.warm} with an earlier touch` : '', move.guests ? `${move.guests} modeled visitors` : '',
-      move.event ? text(move.event) : '',
+      move.event ? text(move.event) : '', move.competition ? `Clash with ${text(move.competition)}` : '', move.protected ? 'Committed' : '',
     ].filter(Boolean).join(' · ');
     return `<li><span class="strategy-day" style="--channel:${channel.color}">DAY ${move.day}</span>
       <div><strong>${channel.name} · ${district.short}</strong><small>${evidence}</small></div>
@@ -43,9 +45,9 @@ export function strategyResults(result, active) {
   }).join('');
 
   return `
-    <div class="strategy-inputs"><span>${number.format(result.evaluated)} plans evaluated</span><span>${result.exhaustive ? 'Complete feasible search' : 'Bounded search'}</span><span>${result.source === 'zoominfo' ? 'Private ZoomInfo cohort' : 'Demo cohorts'}</span>
+    <div class="strategy-inputs"><span>${number.format(result.evaluated)} plans evaluated</span><span>${result.exhaustive ? 'Complete feasible search' : 'Bounded search'}</span><span>${sources[result.source]}</span>
       ${result.reserve ? `<span>${dollars(result.usable)} spend limit</span>` : ''}${result.lockCount ? `<span>${result.lockCount} locked</span>` : ''}
-      ${result.waveLimit ? `<span>Up to ${result.waveLimit} launches per wave</span>` : ''}</div>
+      ${result.waveLimit ? `<span>Up to ${result.waveLimit} launches per wave</span>` : ''}${result.after ? `<span>Replanned after day ${result.after}</span>` : ''}</div>
     ${noPlans ? '<p class="dialog-note">No campaign improved the modeled result within these inputs. Review the eligible cohort, conversion settings, or budget reserve.</p>' : ''}
     <div class="strategy-options" aria-label="Candidate strategies">${result.strategies.map((row, index) => `
       <button data-strategy-option="${index}" aria-pressed="${index === active}">

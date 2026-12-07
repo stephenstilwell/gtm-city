@@ -43,12 +43,13 @@ async function send(request, path, options) {
 }
 
 export async function searchDomains(assignments, credentials, request = fetch) {
-  if (!credentials.id || !credentials.secret) throw new Error('Set ZOOMINFO_CLIENT_ID and ZOOMINFO_CLIENT_SECRET for your Standard App.');
+  if (!credentials.accessToken && (!credentials.id || !credentials.secret)) throw new Error('Set Standard App client credentials or a temporary ZOOMINFO_ACCESS_TOKEN from Test API Access.');
   const basic = Buffer.from(`${credentials.id}:${credentials.secret}`).toString('base64');
-  const token = await send(request, '/gtm/oauth/v1/token', {
-    method: 'POST', headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-    body: new URLSearchParams({ grant_type: 'client_credentials', scope: 'api:data:company' }),
-  });
+  const token = credentials.accessToken ? { access_token: credentials.accessToken.trim() }
+    : await send(request, '/gtm/oauth/v1/token', {
+      method: 'POST', headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: new URLSearchParams({ grant_type: 'client_credentials', scope: 'api:data:company' }),
+    });
   if (typeof token.access_token !== 'string' || !token.access_token) throw new Error('ZoomInfo did not issue an access token.');
   const records = [];
   for (const companyWebsite of new Set(assignments.map(entry => entry.domain))) {
@@ -60,6 +61,23 @@ export async function searchDomains(assignments, credentials, request = fetch) {
     records.push(...page.data);
   }
   return records;
+}
+
+function collectRoles(records) {
+  const results = new Map();
+  for (const { attributes } of records) {
+    const id = String(attributes?.zoominfoCompanyId ?? attributes?.company?.id);
+    const title = attributes?.jobTitle ?? '';
+    if (!/^-?\d+$/.test(id)) continue;
+    const roles = [
+      [/(chief financial|(?:^|\W)cfo(?:$|\W)|finance|financial planning|procurement|chief executive|(?:^|\W)ceo(?:$|\W)|founder)/i, 'economic'],
+      [/(engineering|technology|information security|technical|architecture|(?:^|\W)(?:cto|cio|ciso)(?:$|\W))/i, 'technical'],
+      [/(operations|enablement|customer success|program management|(?:^|\W)coo(?:$|\W))/i, 'operator'],
+      [/(partnership|alliances|business development|ecosystem)/i, 'partner'],
+    ].filter(([pattern]) => pattern.test(title)).map(([, role]) => role);
+    if (roles.length) results.set(id, new Set([...(results.get(id) ?? []), ...roles]));
+  }
+  return results;
 }
 
 function profileOf(attributes) {
@@ -105,7 +123,7 @@ function collectEvidence(signalResults, scoopRecords, now) {
   return evidenceById;
 }
 
-export function buildSnapshot(assignments, records, signalResults = [], now = new Date(), scoopRecords = []) {
+export function buildSnapshot(assignments, records, signalResults = [], now = new Date(), scoopRecords = [], options = {}) {
   const matches = new Map();
   const detailsById = new Map();
   for (const record of records) {
@@ -118,6 +136,7 @@ export function buildSnapshot(assignments, records, signalResults = [], now = ne
     matches.get(domain).add(id);
   }
   const evidenceById = collectEvidence(signalResults, scoopRecords, now);
+  const rolesById = collectRoles(options.contactRecords ?? []);
   const locations = assignments ?? [...detailsById].map(([id, attrs]) => ({
     id, district: districtByZip.get(String(attrs.zipCode ?? '').match(/^(\d{5})(?:-\d{4})?$/)?.[1]),
   }));
@@ -155,7 +174,11 @@ export function buildSnapshot(assignments, records, signalResults = [], now = ne
       .map(([kind, age]) => ({ kind, age })).sort((a, b) => a.age - b.age || a.kind.localeCompare(b.kind));
     const bucket = byDistrict[district];
     const group = groupFor(id);
-    bucket.accounts.push({ id: aliases.get(id), ...profileOf(detailsById.get(id)), evidence, ...(group ? { group } : {}) });
+    const alias = aliases.get(id);
+    const roles = [...(rolesById.get(id) ?? [])].sort();
+    const details = detailsById.get(id);
+    if (options.guestIndex) options.guestIndex[alias] = { company: details?.name ?? '', domain: domainOf(details?.website) };
+    bucket.accounts.push({ id: alias, ...profileOf(details), evidence, ...(group ? { group } : {}), ...(roles.length ? { roles } : {}) });
     bucket.count++;
     if (evidence.length) bucket.signaled++;
   }
@@ -184,26 +207,38 @@ export function unwrap(payload, key) {
 async function main() {
   const { values } = parseArgs({ options: {
     cohort: { type: 'string' }, mcp: { type: 'string' }, signals: { type: 'string' },
-    scoops: { type: 'string' }, hq: { type: 'boolean' },
+    scoops: { type: 'string' }, hq: { type: 'boolean' }, contacts: { type: 'string' },
+    'guest-index': { type: 'boolean' }, 'auth-check': { type: 'string' },
   } });
+  const credentials = { id: process.env.ZOOMINFO_CLIENT_ID, secret: process.env.ZOOMINFO_CLIENT_SECRET,
+    accessToken: process.env.ZOOMINFO_ACCESS_TOKEN };
+  if (values['auth-check']) {
+    const domain = domainOf(values['auth-check']);
+    if (!domain) throw new Error('Provide an exact business domain for the auth check.');
+    await searchDomains([{ domain }], credentials);
+    console.log('ZoomInfo authorized a Company Search request.');
+    return;
+  }
   if ((!values.cohort && !values.hq) || (values.hq && (!values.mcp || values.cohort))) {
     throw new Error('Use --cohort for domain assignments, or --hq --mcp for exact HQ ZIPs. Optional --signals and --scoops attach evidence.');
   }
   const json = async path => JSON.parse(await readFile(path, 'utf8'));
   const assignments = values.hq ? null : validateCohort(await json(values.cohort));
-  const records = values.mcp ? unwrap(await json(values.mcp), 'company') : await searchDomains(assignments, {
-    id: process.env.ZOOMINFO_CLIENT_ID, secret: process.env.ZOOMINFO_CLIENT_SECRET,
-  });
+  const records = values.mcp ? unwrap(await json(values.mcp), 'company') : await searchDomains(assignments, credentials);
   const signals = values.signals ? unwrap(await json(values.signals), 'results') : [];
   const scoops = values.scoops ? unwrap(await json(values.scoops), 'data') : [];
-  const snapshot = buildSnapshot(assignments, records, signals, new Date(), scoops);
+  const contactRecords = values.contacts ? unwrap(await json(values.contacts), 'data') : [];
+  const guestIndex = values['guest-index'] ? {} : null;
+  const snapshot = buildSnapshot(assignments, records, signals, new Date(), scoops, { contactRecords, guestIndex });
   const output = new URL('../.local/', import.meta.url);
   await mkdir(output, { recursive: true });
   const temp = new URL(`market-${process.pid}.json`, output);
   await writeFile(temp, JSON.stringify(snapshot, null, 2) + '\n', { flag: 'wx' });
   await rename(temp, new URL('market.json', output));
+  if (guestIndex) await writeFile(new URL('guest-index.json', output), JSON.stringify(guestIndex, null, 2) + '\n');
   const triggers = Object.values(snapshot.districts).reduce((sum, district) => sum + district.signaled, 0);
   console.log(`Private snapshot created. ${snapshot.unique} unique matched accounts, ${triggers} district members with matched triggers, ${snapshot.missing} skipped.`);
+  if (contactRecords.length) console.log(`${Object.values(snapshot.districts).flatMap(district => district.accounts).filter(account => account.roles?.length).length} district members have evidence of at least one buyer role.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
