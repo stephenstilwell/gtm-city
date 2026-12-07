@@ -35,7 +35,6 @@ export function makeMap(data, pixelCanvas, markers, onSelect) {
     button.innerHTML = '<span class="marker-point"></span><span class="marker-label"></span>';
     button.style.setProperty('--marker-color', district.color);
     button.style.setProperty('--dx', `${district.label[0]}px`);
-    button.style.setProperty('--dy', `${district.label[1]}px`);
     button.addEventListener('click', () => onSelect(district.id));
     markers.append(button);
     return button;
@@ -206,13 +205,16 @@ export function makeMap(data, pixelCanvas, markers, onSelect) {
       const count = pitched && amount ? ` · ${amount >= 1000 ? (amount / 1000).toFixed(1) + 'K' : amount}` : moves.length ? ` · ${moves.length}` : '';
       const label = district.short + count;
       const labelWidth = context.measureText(label).width + 17;
-      const [dx] = district.label;
-      const flip = dx > 0 ? x + dx + labelWidth > width : x + dx - labelWidth < 0;
+      const [dx, dy] = district.label;
+      const leftEdge = x + dx - labelWidth;
+      const tuck = dx < 0 && dy > 18 && leftEdge < 4 && leftEdge > -22;
+      const flip = !tuck && (dx > 0 ? x + dx + labelWidth > width : leftEdge < 0);
       button.style.left = `${x}px`;
       button.style.top = `${markerY}px`;
       button.dataset.live = String(live.length);
       button.classList.toggle('marker-left', flip ? dx > 0 : dx < 0);
-      button.style.setProperty('--dx', `${flip ? -dx : dx}px`);
+      button.style.setProperty('--dx', `${tuck ? dx + 4 - leftEdge : flip ? -dx : dx}px`);
+      button.style.setProperty('--dy', `${flip && dx < 0 && dy > 0 ? -dy : dy}px`);
       button.hidden = x < 12 || x > width - 12 || markerY < 12 || markerY > height - 12;
       button.setAttribute('aria-pressed', String(district.id === selected));
       button.setAttribute('aria-label', `Select ${district.name}${moves.length ? `, ${moves.length} campaigns` : ''}`);
