@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSnapshot, searchDomains, validateCohort } from '../scripts/zoominfo.mjs';
+import { buildSnapshot, searchDomains, unwrap, validateCohort } from '../scripts/zoominfo.mjs';
 
 const accounts = [{ domain: 'https://www.example.net/', district: 'flatiron' }, { domain: 'example.com', district: 'fidi' }];
 const records = [
@@ -12,14 +12,27 @@ const records = [
 test('joins company and recent signal evidence by ID and omits raw ZoomInfo data', () => {
   const assignments = validateCohort({ accounts: [...accounts, { domain: 'example.net', district: 'midtown' }] });
   const signals = [{ status: 'success', company: { zoominfoCompanyId: -123 }, signals: [
-    { date: '2026-06-01', signalType: 'intent' }, { date: '2026-12-03', signalType: 'scoop', summary: 'private' },
+    { date: '2026-06-01', signalType: 'intent' }, { date: '2026-12-03', signalType: 'scoop', summary: 'private', details: { types: [{ type: 'Executive Move' }] } },
   ] }];
   const snapshot = buildSnapshot(assignments, records, signals, new Date('2026-12-07'));
   assert.equal(snapshot.missing, 1);
   assert.equal(snapshot.districts.fidi.count, 0);
-  assert.deepEqual(snapshot.districts.flatiron.accounts, [{ id: 'private-1', signal: 'scoop' }]);
+  assert.deepEqual(snapshot.districts.flatiron.accounts, [{ id: 'private-1', sector: 'other', size: 'unknown', evidence: [{ kind: 'leadership', age: 4 }] }]);
   assert.deepEqual(snapshot.districts.midtown.accounts, snapshot.districts.flatiron.accounts);
   assert.doesNotMatch(JSON.stringify(snapshot), /-123|example|summary/);
+});
+
+test('exact ZIP replay ingests redeemed search and enrichment shapes, classifies and deduplicates Scoops', () => {
+  const enriched = unwrap({
+    totalEnriched: 1, company_1: { success: true, data: { id: 12, zipCode: '10001-4000', employeeCount: '250', primaryIndustryCode: [{ id: 'software.finance', name: 'Financial Software' }] } },
+  }, 'company');
+  const scoop = (date, type, id = 12) => ({ attributes: { company: { id }, types: [{ type }], publishedDate: date } });
+  const snapshot = buildSnapshot(null, [...enriched, { id: '2', attributes: { zipCode: '10003' } }], [], new Date('2026-12-07'), [
+    scoop('2026-12-03', 'Partnership'), scoop('2026-12-06', 'Partnership'), scoop('2026-12-01', 'Open Position'), scoop('2026-12-08', 'Product Launch'), scoop('2026-12-01', 'Executive Move', 11),
+  ]);
+  assert.equal(snapshot.missing, 1);
+  assert.equal(snapshot.geography, 'hq-zip');
+  assert.deepEqual(snapshot.districts.hudson.accounts, [{ id: 'private-1', sector: 'finance', size: 'mid', evidence: [{ kind: 'partnership', age: 1 }] }]);
 });
 
 test('exchanges app credentials once and sends exact-domain searches through the documented path', async () => {

@@ -12,7 +12,21 @@ GTM City consumes ZoomInfo company and signal evidence in the private mode. Code
 | Similar companies, audiences and GTM context | Start from a known segment or customer set, build a second cohort, and test whether a launch plan travels to another market. |
 | Engagement data, account research and conversation intelligence | Calibrate outcomes using an authorized tenant’s engagement history in a later iteration. The slice uses no AI-credit tools. |
 
-A ZIP-based company preview returned a large count and limited location fields. Exact-domain matching with operator-provided district assignments produces inspectable inputs for the first scenario. Neighborhood-level coverage will need richer office addresses and verification.
+A non-redeemed ZIP preview returned limited location fields. The geographic workflow checks the returned HQ ZIP explicitly before assigning a district. It treats each ZIP as a planning anchor and the results as a bounded sample. Neighborhood-level coverage needs verified office addresses and a separate sampling design.
+
+## Reproduce the geographic replay
+
+1. Run ZoomInfo MCP Lookup for industries and metro regions. The verification run resolved `software`, `bizservice.techconsulting`, and NYC metro ID `usa.newyork.newyork`.
+2. Run Search Companies with HQ location, New York state, NYC metro, 20–1,500 employees, and the resolved industries. Repeat for ZIPs 10036, 10001, 10010, 10038, 11201 and 11101, using four rows per ZIP with `redeem: true`. Request `zipCode`, `primaryIndustryCode`, `employeeCount` and `website`. Review credit usage before redeeming. Save the company response envelopes as a JSON array under `.local/`.
+3. Run Search Scoops with your selected trigger types, dates, and the resolved metro and industries. The verification run requested partnerships, product launches, relocation or expansion, and executive moves from October 1, 2026, with a page cap of 18. Save the Scoops response privately. To include signal-first candidates, verify HQ ZIP by company ID via Enrich Companies and append those response envelopes to the company input. You can also add the Company Signals response for a bounded set of selected IDs.
+4. Import and replay.
+
+```sh
+npm run data:zoominfo -- --hq --mcp .local/nyc-companies.json --signals .local/nyc-signals.json --scoops .local/nyc-scoops.json
+npm run dev -- --private
+```
+
+The importer recognizes Search Companies and Enrich Companies envelopes and optional Company Signals and Search Scoops responses. It joins by provider company ID, accepts only ZIPs assigned to the six anchors, then keeps broad sector, size band, normalized trigger age and kind, and a local account alias. Unsupported Scoops and dates outside the 90-day window are discarded. A missing trigger can mean incomplete coverage. The verification run imported **27 accounts**, with **five recognized recent triggers**. In the simulator, a target-profile filter changes the eligible cohort and the signal-blind comparison isolates how trigger evidence contributes to the same campaign plan.
 
 ## Prepare a cohort
 
@@ -33,7 +47,7 @@ Create `.local/cohort.json` with user-selected domains and district assignments.
 3. Copy `.env.example` to `.env` and set the app ID and secret in that local file or via your secret manager.
 4. Run `npm run data:zoominfo -- --cohort .local/cohort.json`.
 
-The importer exchanges credentials once and calls Search Companies for each unique supplied domain. It skips ambiguous and missing matches. The request path and JSON:API body follow published docs. Live standalone credentials have yet to be configured for this workspace. The automated suite covers the request contract with a stub provider. [Search Companies reference](https://docs.gtm.ai/reference/searchinterface_searchcompany), [OAuth scopes](https://docs.gtm.ai/docs/zoominfo-oauth-scopes).
+The importer exchanges credentials once and calls Search Companies for each unique supplied domain. It skips ambiguous and missing matches. The request path and JSON:API body follow published docs. The workspace has no Standard App client ID, secret or local credential file, so authenticated REST was verified with a stub only. For a one-off live check, the tenant operator can issue a temporary token through ZoomInfo Test API Access and validate the Company Search endpoint in the reference console. Credentials stored by the Codex plugin are scoped to that client. Direct REST intent calls additionally require the Intent SKU and the `api:data:intent` scope. [Search Companies reference](https://docs.gtm.ai/reference/searchinterface_searchcompany), [OAuth scopes](https://docs.gtm.ai/docs/zoominfo-oauth-scopes), [Test API Access](https://docs.gtm.ai/docs/test-api-access), [Search Intent reference](https://docs.gtm.ai/reference/searchinterface_searchintent).
 
 ## Option B · Connected MCP
 
@@ -42,7 +56,7 @@ The importer exchanges credentials once and calls Search Companies for each uniq
 3. Optionally call `enrich_company_signals` for a small, credit-reviewed list of matched company IDs. Save the response containing a top-level `results` array in `.local/signals.json`. This optional signal file also works with Option A.
 4. Run `npm run data:zoominfo -- --cohort .local/cohort.json --mcp .local/companies.json --signals .local/signals.json`. Omit `--signals` if you only have company results.
 
-The MCP route was exercised against live ZoomInfo company search and a company Scoop response. The resulting local snapshot was used in the browser verifier. The import keeps the presence and type of recent signals. Recent company news or a Scoop may still require subject-matter review for relevance.
+The MCP route was exercised against live company search, company enrichment, Company Signals and Search Scoops. The resulting local snapshot was used in the browser verifier. The selected trigger type represents a planning hypothesis. Specific signals still need human review for relevance to an offer.
 
 ## Play the private replay
 

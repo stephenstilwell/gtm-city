@@ -10,6 +10,12 @@ Participant-provided opening limits are **2,500 data credits** and **5,000 AI cr
 | 2026-12-07 | ZoomInfo MCP | Read GTM context | One read. No AI-generating tool invoked. |
 | 2026-12-07 | ZoomInfo MCP | One company, Scoop-only signal enrichment | One company submitted, 30 signal records returned. A per-company credit may apply depending on account history and entitlement. The response supplied no billed-credit total. |
 | 2026-12-07 | Local | Import captured MCP data, simulator, tests | Zero additional ZoomInfo requests. |
+| 2026-12-07 | ZoomInfo MCP | Lookup software industries, NYC metro, NY state, and Partnership | One free lookup request. |
+| 2026-12-07 | ZoomInfo MCP | Six exact-ZIP company searches, four redeemed records each | 24 returned company records. One rate-limited request was retried. At most 24 company data credits on these responses, depending on management history. |
+| 2026-12-07 | ZoomInfo MCP | Company Signals, Scoop-only | Six companies submitted, 24 signal records returned. At most six per-company data credits on this check. |
+| 2026-12-07 | ZoomInfo MCP | Search Scoops, NYC software and IT services | 18 returned records, no documented data credit charge. |
+| 2026-12-07 | ZoomInfo MCP | Enrich eight Scoop-first companies for HQ ZIP proof | Eight returned companies. At most eight company data credits. Five candidates fell outside the six supported ZIPs. |
+| 2026-12-07 | Local | Replay 27 unique company matches across the six district anchors | Five matched companies have a recognized recent trigger. No additional provider requests. |
 
 Search before enriching. Run narrow account-level checks. The REST command makes one OAuth exchange and up to 30 company search requests, with no paid enrichment and no automatic retry. The public app makes zero ZoomInfo or AI calls.
 

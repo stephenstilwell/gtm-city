@@ -6,6 +6,11 @@ import { districts } from '../public/market.js';
 const origin = 'https://api.zoominfo.com';
 const jsonApi = 'application/vnd.api+json';
 const districtIds = new Set(districts.map(district => district.id));
+const districtByZip = new Map(districts.map(district => [district.zip, district.id]));
+const scoopKinds = new Map([
+  ['facilities relocation / expansion', 'expansion'], ['executive move', 'leadership'],
+  ['management move', 'leadership'], ['partnership', 'partnership'], ['product launch', 'launch'],
+]);
 
 export function domainOf(value) {
   try {
@@ -57,49 +62,96 @@ export async function searchDomains(assignments, credentials, request = fetch) {
   return records;
 }
 
-export function buildSnapshot(assignments, records, signalResults = [], now = new Date()) {
-  const matches = new Map();
-  for (const record of records) {
-    const domain = domainOf(record.attributes?.website);
-    if (!domain || !/^-?\d+$/.test(String(record.id))) continue;
-    if (!matches.has(domain)) matches.set(domain, new Set());
-    matches.get(domain).add(String(record.id));
+function profileOf(attributes) {
+  const primary = attributes.primaryIndustryCode;
+  const code = String(Array.isArray(primary) ? primary[0]?.id ?? '' : primary ?? '').toLowerCase();
+  const count = Number(attributes.employeeCount);
+  const sector = code.startsWith('financ') || code.startsWith('software.finance') || code.includes('fintech') ? 'finance'
+    : code.startsWith('software') || code.startsWith('bizservice.techconsulting') ? 'software'
+      : code.startsWith('bizservice') ? 'enterprise' : 'other';
+  const size = count > 0 ? (count < 100 ? 'small' : count < 500 ? 'mid' : 'large') : 'unknown';
+  return { sector, size };
+}
+
+function collectEvidence(signalResults, scoopRecords, now) {
+  const evidenceById = new Map();
+  function append(id, kind, date) {
+    if (!/^-?\d+$/.test(String(id))) return;
+    const age = Math.floor((now.getTime() - Date.parse(date)) / 86400000);
+    if (!kind || !Number.isInteger(age) || age < 0 || age > 90) return;
+    if (!evidenceById.has(String(id))) evidenceById.set(String(id), new Map());
+    const kinds = evidenceById.get(String(id));
+    if (!kinds.has(kind) || age < kinds.get(kind)) kinds.set(kind, age);
   }
-  const signalsById = new Map();
+  function scoops(id, types, date) {
+    for (const type of types ?? []) append(id, scoopKinds.get(String(type.type ?? type).toLowerCase()), date);
+  }
   for (const record of signalResults) {
     if (record.status !== 'success' || !Array.isArray(record.signals)) continue;
-    const valid = record.signals.find(entry => {
-      const age = now.getTime() - Date.parse(entry.date);
-      return ['intent', 'scoop', 'news'].includes(entry.signalType) && age >= 0 && age <= 90 * 86400000;
-    });
-    if (valid) signalsById.set(String(record.company?.zoominfoCompanyId), valid.signalType);
+    const id = record.company?.zoominfoCompanyId;
+    for (const signal of record.signals) {
+      if (signal.signalType === 'intent') append(id, 'intent', signal.date);
+      if (signal.signalType === 'scoop') scoops(id, signal.details?.types, signal.date);
+    }
   }
+  for (const { attributes } of scoopRecords) {
+    if (attributes) scoops(attributes.company?.id, attributes.types, attributes.publishedDate ?? attributes.originalPublishedDate);
+  }
+  return evidenceById;
+}
+
+export function buildSnapshot(assignments, records, signalResults = [], now = new Date(), scoopRecords = []) {
+  const matches = new Map();
+  const detailsById = new Map();
+  for (const record of records) {
+    const domain = domainOf(record.attributes?.website);
+    if (!/^-?\d+$/.test(String(record.id))) continue;
+    const id = String(record.id);
+    detailsById.set(id, { ...detailsById.get(id), ...record.attributes });
+    if (!domain) continue;
+    if (!matches.has(domain)) matches.set(domain, new Set());
+    matches.get(domain).add(id);
+  }
+  const evidenceById = collectEvidence(signalResults, scoopRecords, now);
+  const locations = assignments ?? [...detailsById].map(([id, attrs]) => ({
+    id, district: districtByZip.get(String(attrs.zipCode ?? '').match(/^(\d{5})(?:-\d{4})?$/)?.[1]),
+  }));
   const aliases = new Map();
   const seen = new Set();
   let missing = 0;
   const byDistrict = Object.fromEntries(districts.map(district => [district.id, { count: 0, signaled: 0, accounts: [] }]));
-  for (const { domain, district } of assignments) {
-    const ids = matches.get(domain);
-    if (ids?.size !== 1) { missing++; continue; }
+  for (const location of locations) {
+    const { district } = location;
+    const ids = location.id ? new Set([location.id]) : matches.get(location.domain);
+    if (!district || ids?.size !== 1) { missing++; continue; }
     const [id] = ids;
     if (seen.has(`${district}/${id}`)) continue;
     seen.add(`${district}/${id}`);
     if (!aliases.has(id)) aliases.set(id, `private-${aliases.size + 1}`);
-    const signal = signalsById.get(id) ?? null;
+    const evidence = [...(evidenceById.get(id) ?? [])]
+      .map(([kind, age]) => ({ kind, age })).sort((a, b) => a.age - b.age || a.kind.localeCompare(b.kind));
     const bucket = byDistrict[district];
-    bucket.accounts.push({ id: aliases.get(id), signal });
+    bucket.accounts.push({ id: aliases.get(id), ...profileOf(detailsById.get(id)), evidence });
     bucket.count++;
-    if (signal) bucket.signaled++;
+    if (evidence.length) bucket.signaled++;
   }
-  if (!aliases.size) throw new Error('No unambiguous domains matched. Check the cohort and search response.');
-  return { source: 'zoominfo', capturedAt: now.toISOString(), missing, districts: byDistrict };
+  if (!aliases.size) throw new Error('No verified cohort assignments matched. Check the saved records and district ZIP list.');
+  return {
+    schema: 2, source: 'zoominfo', geography: assignments ? 'operator' : 'hq-zip',
+    capturedAt: now.toISOString(), missing, unique: aliases.size, districts: byDistrict,
+  };
 }
 
-function unwrap(payload, key) {
+export function unwrap(payload, key) {
   const values = Array.isArray(payload) ? payload : [payload];
   return values.flatMap(value => {
     const document = value?.content?.find?.(block => block.type === 'text');
     const parsed = document ? JSON.parse(document.text) : value;
+    if (key === 'company' && Array.isArray(parsed?.data)) return parsed.data;
+    if (key === 'company' && parsed?.totalEnriched != null) {
+      return Object.entries(parsed).filter(([field, entry]) => /^company_\d+$/.test(field) && entry.success)
+        .map(([, { data }]) => ({ id: data.id, attributes: { ...data, website: data.website ?? data.domain } }));
+    }
     if (!Array.isArray(parsed?.[key])) throw new Error(`Expected a ZoomInfo response containing ${key}.`);
     return parsed[key];
   });
@@ -108,21 +160,26 @@ function unwrap(payload, key) {
 async function main() {
   const { values } = parseArgs({ options: {
     cohort: { type: 'string' }, mcp: { type: 'string' }, signals: { type: 'string' },
+    scoops: { type: 'string' }, hq: { type: 'boolean' },
   } });
-  if (!values.cohort) throw new Error('Usage: npm run data:zoominfo -- --cohort .local/cohort.json [--mcp .local/companies.json] [--signals .local/signals.json]');
+  if ((!values.cohort && !values.hq) || (values.hq && (!values.mcp || values.cohort))) {
+    throw new Error('Use --cohort for domain assignments, or --hq --mcp for exact HQ ZIPs. Optional --signals and --scoops attach evidence.');
+  }
   const json = async path => JSON.parse(await readFile(path, 'utf8'));
-  const assignments = validateCohort(await json(values.cohort));
-  const records = values.mcp ? unwrap(await json(values.mcp), 'data') : await searchDomains(assignments, {
+  const assignments = values.hq ? null : validateCohort(await json(values.cohort));
+  const records = values.mcp ? unwrap(await json(values.mcp), 'company') : await searchDomains(assignments, {
     id: process.env.ZOOMINFO_CLIENT_ID, secret: process.env.ZOOMINFO_CLIENT_SECRET,
   });
   const signals = values.signals ? unwrap(await json(values.signals), 'results') : [];
-  const snapshot = buildSnapshot(assignments, records, signals);
+  const scoops = values.scoops ? unwrap(await json(values.scoops), 'data') : [];
+  const snapshot = buildSnapshot(assignments, records, signals, new Date(), scoops);
   const output = new URL('../.local/', import.meta.url);
   await mkdir(output, { recursive: true });
   const temp = new URL(`market-${process.pid}.json`, output);
   await writeFile(temp, JSON.stringify(snapshot, null, 2) + '\n', { flag: 'wx' });
   await rename(temp, new URL('market.json', output));
-  console.log(`Private snapshot created. ${snapshot.missing} of ${assignments.length} assignments lacked an unambiguous match.`);
+  const triggers = Object.values(snapshot.districts).reduce((sum, district) => sum + district.signaled, 0);
+  console.log(`Private snapshot created. ${snapshot.unique} unique matched accounts, ${triggers} district members with matched triggers, ${snapshot.missing} skipped.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
