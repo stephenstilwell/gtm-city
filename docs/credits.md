@@ -19,6 +19,8 @@ Participant-provided opening limits are **2,500 data credits** and **5,000 AI cr
 | 2026-12-07 | ZoomInfo MCP | Bounded intent-topic and technographic/funding lookups | No data credits. Intent lookups returned zero matches. One product lookup required a vendor/category and was followed by a successful vendor and funding taxonomy lookup. |
 | 2026-12-07 | ZoomInfo MCP | Refresh four previously captured companies with parent and firmographic fields | Four companies returned, one with a populated parent reference. Up to four data credits depending on management history. No AI-credit tools invoked. |
 | 2026-12-07 | Local and public app | Strategy search, playbook preparation, and challenge sharing | Zero ZoomInfo or AI requests. |
+| 2026-12-07 | ZoomInfo MCP | Role lookup and 25-row non-redeemed contact preview for three known company IDs | One lookup and one preview. No documented data credit charge. Two accounts matched the supported title-to-role buckets in the compiled cohort. |
+| 2026-12-07 | ZoomInfo MCP | Recommended contacts for one account and lookalike search for one seed | Three recommendations and four company suggestions. No documented data or AI credit charge for these preview calls. No contact enrichment, signal refresh, or commercial records added to the public demo. |
 
 Search before enriching. Run narrow account-level checks. The REST command makes one OAuth exchange and up to 30 company search requests, with no paid enrichment and no automatic retry. The public app makes zero ZoomInfo or AI calls.
 

@@ -12,9 +12,11 @@ Requires Node.js 22 or later. The app has zero runtime dependencies.
 npm run dev
 ```
 
-Open http://127.0.0.1:4173. Use the challenge selector to switch between **The $25K launch**, **The $8K subway bet** and **The finance wedge**. Select a wave to schedule a campaign. Finish with **Replay launch**, **Compare strategies**, or **Playbook** to download the operating plan. Plans and target profiles are saved per challenge in the current browser.
+Open http://127.0.0.1:4173. Choose **The $25K launch**, **The $8K subway bet**, **The finance wedge**, or **The Founder’s Table**. Select a wave to schedule a campaign. Use **Replay launch**, **Compare strategies**, or **Playbook** to download the operating plan. Plans and target profiles are saved per challenge in the current browser.
 
-Open **Strategist** to search affordable launch sequences, hold back capital, and compare candidate plans under three stress cases. Inspect the effect of removing a move or launching it on a different day, then load a candidate onto the map. Add a planning assumption through **Add custom event** in the timeline or share a public-fixture challenge from **Playbook**.
+In **My launch plan**, enter your offer, buyer, dates, budget, channel costs, and team capacity. Import your own account cohort and aggregate CRM outcomes, or use an authorized local ZoomInfo snapshot. **Evidence lab** shows how firmographic qualification, known parents, trigger response, and account ranking affect the same plan. The [founder planning guide](docs/planning.md) has sample CSVs and the private cohort workflow.
+
+Open **Strategist** to search affordable launch sequences, hold back capital, and compare candidate plans under three stress cases. Replan from the current playhead to preserve launched campaigns. Add an opportunity or a competing event through **Add custom event**, or share a public-fixture challenge from **Playbook**.
 
 Try the $8K challenge first. Open the Events lens, select the Midtown event, and compare a one-station takeover with a partner pop-up and later account sprint. Change channel effectiveness or move the follow-up earlier to see how the decision shifts.
 
@@ -36,6 +38,7 @@ The private replay supports exact-HQ-ZIP cohorts, user-selected domain assignmen
 - [Product vision and competitive research](docs/product.md)
 - [Architecture and model](docs/architecture.md)
 - [Strategist and challenge links](docs/strategist.md)
+- [Founder planning, CRM calibration, and dinner economics](docs/planning.md)
 - [Data inventory](docs/data-sources.md)
 - [ZoomInfo integration](docs/zoominfo.md)
 - [Credit usage](docs/credits.md)

@@ -8,8 +8,8 @@ GTM City consumes ZoomInfo company and signal evidence in the private mode. Code
 | --- | --- |
 | Company search and enrichment, company hierarchy, technographic filters | Build an ICP cohort, attach verified office context and decide whether subsidiaries represent separate buying groups. The slice uses exact-domain search and manual assignments. |
 | Lookup, Search Intent, Search Scoops, Company Signals | Identify account-level activity and separate timing from firmographic fit. The slice consumes Company Signals when present. |
-| Contact search, enrichment, recommended contacts | Validate whether a pursued account has a plausible buying committee without exporting direct contact details. |
-| Similar companies, audiences and GTM context | Start from a known segment or customer set, build a second cohort, and test whether a launch plan travels to another market. |
+| Contact search, enrichment, recommended contacts | Free preview tested for three sampled companies. The importer retains inferred role buckets that affect dinner prioritization. Recommended contacts returned three suggestions for one account and stays an operator-side review tool. |
+| Similar companies, audiences and GTM context | A four-company lookalike check returned four candidates. Exact HQ geography and ICP fit need independent checks before promoting a lookalike into a district cohort. |
 | Engagement data, account research and conversation intelligence | Calibrate outcomes using an authorized tenant’s engagement history in a later iteration. The slice uses no AI-credit tools. |
 
 A follow-up lookup verified that vendor names and funding taxonomy can seed a narrower provider-side cohort. Product lookups require a vendor or category filter. Three example intent lookups returned no topics for this session, so those keywords were kept out of live intent claims. A bounded enrichment of four previously captured companies supplied a nonzero parent reference on one of them. Where populated, `ultimateParentId` or `parentId` is converted to a local group alias. Cross-subsidiary campaigns can still address both companies, while the replay and optimizer count one possible opportunity for a known group. [ZoomInfo MCP capabilities](https://docs.gtm.ai/docs/available-mcp-tools), [ZoomInfo Search Intent](https://docs.gtm.ai/reference/searchinterface_searchintent).
@@ -58,7 +58,17 @@ The importer exchanges credentials once and calls Search Companies for each uniq
 3. Optionally call `enrich_company_signals` for a small, credit-reviewed list of matched company IDs. Save the response containing a top-level `results` array in `.local/signals.json`. This optional signal file also works with Option A.
 4. Run `npm run data:zoominfo -- --cohort .local/cohort.json --mcp .local/companies.json --signals .local/signals.json`. Omit `--signals` if you only have company results.
 
-The MCP route was exercised against live company search, company enrichment, Company Signals and Search Scoops. The resulting local snapshot was used in the browser verifier. The selected trigger type represents a planning hypothesis. Specific signals still need human review for relevance to an offer.
+The MCP route was exercised against live company search, company enrichment, Company Signals, Search Scoops, and a 25-row non-redeemed contact preview. The local export assigns broad role buckets to two of the 27 companies. The preview supplies evidence for seat research. Buying authority, topical relevance, and current relationships need human review. See the [founder workflow](planning.md) for the optional role input and organizer index.
+
+## Shortest standalone access check
+
+Issue a temporary token with Company Search access in the authorized tenant’s Test API Access. Set `ZOOMINFO_ACCESS_TOKEN` in an ignored `.env`, then call a single free exact-domain search. The same command supports Standard App credentials. Successful authentication can return zero matches. The command prints only the returned count and a failure reports the HTTP status, without the response body.
+
+```sh
+npm run data:zoominfo -- --auth-check example.com
+```
+
+The CLI alternative documented by ZoomInfo uses customer sign-in via browser OAuth and provides a supported capture client without an application secret. The CLI and this repository’s REST client use separate authorization flows. This workspace has no issued test token or app credentials. Live testing covered the connected MCP and local replay. Tests for the direct REST requests use stub responses. For customer-facing authorization, the documented path is a reviewed Partner App with user consent and PKCE behind a licensed backend. [Test API Access](https://docs.gtm.ai/docs/test-api-access), [ZoomInfo CLI](https://docs.gtm.ai/docs/zoominfo-cli), [Partner App](https://docs.gtm.ai/docs/partner-app).
 
 ## Play the private replay
 

@@ -51,6 +51,15 @@ The participant brief sets a five-minute video maximum and four 25-point criteri
 | Real-world usefulness | Three objectives expose the cost of resilience, while leave-one-out and retiming explain which moves justify spend. Playbooks include decision checkpoints and modeled downside. | Validate response rates with observed CRM outcomes and event attendance before using the model to approve spend. |
 | Execution and demo | The optimizer runs off the main browser thread. The existing public deployment serves the app and the private replay uses the same view. | Record a concise demo with one optimizer comparison, one campaign explanation and a rights-cleared private evidence example. |
 
+### Founder planning milestone
+
+| Criterion | v0.4 evidence | Highest remaining gap |
+| --- | --- | --- |
+| ZoomInfo data integration | A private, repeatable MCP cohort now combines firmographic qualification, known parents, triggers, and role evidence. Evidence Lab measures the effect of each lever on the same campaign sequence. | Run an issued standalone token check and obtain explicit demo display rights. The 27-company sample covers six ZIP anchors and has sparse role and trigger evidence. |
+| Creativity and originality | The Founder’s Table asks players to make twelve seats count. A modeled competitor event and team limits create pressure to retime campaigns. The player can commit the first wave, then replan. | An approved live event calendar or a measured venue pilot would make the next replay more distinctive. |
+| Real-world usefulness | Real launch inputs, editable all-in campaign costs, qualified account cohorts, observed CRM calibration, dated review checkpoints and buyer-role briefs form an operating loop. | Use a comparable, rights-cleared CRM and venue pilot to test transferability and distinguish genuine incremental lift. |
+| Execution and demo | The new flow runs on the same static public app and exports a practical planning brief. The private sample runs in a local preview. | Record the five-minute submission. Show one decision that visibly changes based on evidence and retain a public-fixture fallback. |
+
 ## Interface research
 
 Civilization VII’s map lenses expose one decision at a time on a common geographic surface. GTM City uses that pattern for account fit, triggers, event windows, and transit. Frostpunk 2 attaches constraints to districts, which informed district-specific evidence and placement. Kepler.gl uses time playback to clarify changing geospatial layers. GTM City’s replay uses the same idea to show when campaigns begin and when pipeline materializes. [Civilization VII lenses](https://support.civilization.com/hc/en-us/articles/55328611080339-Civilization-VII-Patch-Notes-September-15-2026), [Frostpunk 2 districts](https://www.youtube.com/watch?v=RWCm996FcX0), [Kepler.gl playback](https://docs.kepler.gl/docs/user-guides/h-playback).
