@@ -22,9 +22,13 @@ export function makeMap(data, pixelCanvas, markers, onSelect) {
   let layer = 'accounts';
   let market;
   let selected;
-  let results;
+  let result;
+  let events = [];
+  let cursor = 0;
+  let pitched = false;
   let offset;
   let frame;
+  const buildings = [...(data.buildings ?? [])].sort((a, b) => b[1][0][1] - a[1][0][1]);
   const buttons = districts.map(district => {
     const button = document.createElement('button');
     button.className = 'market-marker';
@@ -48,18 +52,19 @@ export function makeMap(data, pixelCanvas, markers, onSelect) {
     }
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     const project = ([lng, lat]) => [width * 0.49 + (lng - base[0]) * scale * 0.76 + view.x,
-      height * (width < 500 ? 0.49 : 0.52) - (lat - base[1]) * scale + view.y];
+      height * (pitched ? 0.61 : (width < 500 ? 0.49 : 0.52)) -
+      (lat - base[1]) * scale * (pitched ? 0.65 : 1) + view.y];
     function path(points, close = false) {
       if (!points.length) return;
       context.moveTo(...project(points[0]));
-      for (const point of points.slice(1)) context.lineTo(...project(point));
+      for (let index = 1; index < points.length; index++) context.lineTo(...project(points[index]));
       if (close) context.closePath();
     }
-    context.fillStyle = '#152029';
+    context.fillStyle = '#121f29';
     context.fillRect(0, 0, width, height);
     context.beginPath();
     for (const polygon of data.land) for (const ring of polygon) path(ring, true);
-    context.fillStyle = '#1e282e';
+    context.fillStyle = '#1d2930';
     context.fill('evenodd');
     context.strokeStyle = '#3b4a4d';
     context.lineWidth = 1.25;
@@ -70,7 +75,41 @@ export function makeMap(data, pixelCanvas, markers, onSelect) {
     context.lineWidth = view.zoom > 1.5 ? 0.85 : 0.6;
     context.stroke();
 
+    if (pitched) {
+      const wall = ([x1, y1], [x2, y2], roof) => {
+        context.beginPath();
+        context.moveTo(x1, y1);
+        context.lineTo(x2, y2);
+        context.lineTo(x2, y2 - roof);
+        context.lineTo(x1, y1 - roof);
+        context.closePath();
+        context.fillStyle = x2 > x1 ? '#2f424d' : '#1e2f39';
+        context.fill();
+      };
+      for (const [roofHeight, outline] of buildings) {
+        const points = outline.map(project);
+        const [x, y] = points[0];
+        const roof = Math.min(height * 0.19, roofHeight * scale * 0.000016);
+        if (x < -25 || x > width + 25 || y < -25 || y - roof > height + 25) continue;
+        for (const [index, point] of points.entries()) wall(point, points[(index + 1) % points.length], roof);
+        context.beginPath();
+        context.moveTo(points[0][0], points[0][1] - roof);
+        for (const [a, b] of points) context.lineTo(a, b - roof);
+        context.closePath();
+        context.fillStyle = '#3a4e59';
+        context.fill();
+        context.strokeStyle = '#64758199';
+        context.lineWidth = 0.55;
+        context.stroke();
+      }
+    }
+
     if (layer === 'transit') {
+      context.beginPath();
+      for (const route of data.routes) for (const line of route) path(line);
+      context.lineWidth = 2;
+      context.strokeStyle = '#53b3a67f';
+      context.stroke();
       for (const station of data.stations) {
         const [x, y] = project(station.point);
         if (x < 0 || x > width || y < 0 || y > height) continue;
@@ -80,12 +119,33 @@ export function makeMap(data, pixelCanvas, markers, onSelect) {
         context.fillStyle = station.entries ? '#6ccbb698' : '#708f95';
         context.fill();
       }
+    } else if (layer === 'events') {
+      for (const event of events) {
+        const district = districts.find(item => item.id === event.district);
+        const [x, y] = project(district.point);
+        const active = cursor >= event.start && cursor <= event.end;
+        const station = project(district.station);
+        context.beginPath();
+        context.moveTo(x, y);
+        context.lineTo(...station);
+        context.lineWidth = 2;
+        context.strokeStyle = '#9fbcff';
+        context.setLineDash([3, 4]);
+        context.stroke();
+        context.setLineDash([]);
+        for (const radius of [24, 36]) {
+          context.beginPath();
+          context.ellipse(x, y, radius, radius * (pitched ? .55 : 1), 0, 0, Math.PI * 2);
+          context.strokeStyle = active ? '#9fbcffdd' : '#9fbcff42';
+          context.stroke();
+        }
+      }
     } else {
       for (const district of districts) {
         const [x, y] = project(district.point);
         const cohort = market?.districts[district.id];
         const amount = layer === 'signals' ? (cohort?.signaled ?? 0) * 3 : cohort?.count ?? 0;
-        const radius = (22 + Math.min(120, amount) * 0.26) * Math.sqrt(view.zoom);
+        const radius = (18 + Math.min(150, amount) * 0.28) * Math.sqrt(view.zoom);
         const color = layer === 'signals' ? '#d6a8ff' : district.color;
         const heat = context.createRadialGradient(x, y, 1, x, y, radius);
         heat.addColorStop(0, color + (amount ? '69' : '20'));
@@ -94,6 +154,23 @@ export function makeMap(data, pixelCanvas, markers, onSelect) {
         context.fillStyle = heat;
         context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
       }
+    }
+
+    function drawColumn(x, y, lift, color) {
+      if (!lift) return;
+      const spread = 13;
+      const top = y - lift;
+      const face = (points, fill) => {
+        context.beginPath();
+        context.moveTo(...points[0]);
+        for (const point of points.slice(1)) context.lineTo(...point);
+        context.closePath();
+        context.fillStyle = fill;
+        context.fill();
+      };
+      face([[x - spread, top], [x, top + 6], [x, y + 6], [x - spread, y]], color + '6e');
+      face([[x, top + 6], [x + spread, top], [x + spread, y], [x, y + 6]], color + 'b8');
+      face([[x - spread, top], [x, top - 6], [x + spread, top], [x, top + 6]], color);
     }
 
     for (const [label, lng, lat, angle] of labels) {
@@ -108,26 +185,42 @@ export function makeMap(data, pixelCanvas, markers, onSelect) {
       context.restore();
     }
     context.font = '600 11px "Segoe UI", sans-serif';
+    const amounts = districts.map(district => {
+      const cohort = market?.districts[district.id];
+      if (layer === 'signals') return cohort?.signaled ?? 0;
+      if (layer === 'transit') return stationByDistrict[district.id]?.entries ?? 0;
+      if (layer === 'events') return events.filter(event => event.district === district.id && cursor >= event.start && cursor <= event.end).length;
+      return cohort?.count ?? 0;
+    });
+    const largest = Math.max(1, ...amounts);
     for (const [i, district] of districts.entries()) {
       const [x, y] = project(district.point);
       const button = buttons[i];
-      const moves = results?.districtResults[district.id]?.moves ?? 0;
-      const label = district.short + (moves ? ` · ${moves}` : '');
+      const moves = result?.campaigns.filter(item => item.district === district.id) ?? [];
+      const live = moves.filter(item => cursor > 0 && cursor >= item.day);
+      const amount = amounts[i];
+      const lift = pitched && amount ? 15 + Math.sqrt(amount / largest) * Math.min(59, height * 0.13) : 0;
+      const markerY = y - lift;
+      const metricColor = { signals: '#d6a8ff', transit: '#6ccbb6', events: '#9fbcff', accounts: district.color }[layer];
+      drawColumn(x, y, lift, metricColor);
+      const count = pitched && amount ? ` · ${amount >= 1000 ? (amount / 1000).toFixed(1) + 'K' : amount}` : moves.length ? ` · ${moves.length}` : '';
+      const label = district.short + count;
       const labelWidth = context.measureText(label).width + 17;
       const [dx] = district.label;
       const flip = dx > 0 ? x + dx + labelWidth > width : x + dx - labelWidth < 0;
       button.style.left = `${x}px`;
-      button.style.top = `${y}px`;
+      button.style.top = `${markerY}px`;
+      button.dataset.live = String(live.length);
       button.classList.toggle('marker-left', flip ? dx > 0 : dx < 0);
       button.style.setProperty('--dx', `${flip ? -dx : dx}px`);
-      button.hidden = x < 12 || x > width - 12 || y < 12 || y > height - 12;
+      button.hidden = x < 12 || x > width - 12 || markerY < 12 || markerY > height - 12;
       button.setAttribute('aria-pressed', String(district.id === selected));
-      button.setAttribute('aria-label', `Select ${district.name}${moves ? `, ${moves} campaigns` : ''}`);
+      button.setAttribute('aria-label', `Select ${district.name}${moves.length ? `, ${moves.length} campaigns` : ''}`);
       button.querySelector('.marker-label').textContent = label;
-      if (moves && !button.hidden) {
+      if (moves.length && !button.hidden) {
         context.beginPath();
-        context.arc(x, y, 23 + moves * 4, 0, 2 * Math.PI);
-        context.strokeStyle = '#f5aa5388';
+        context.ellipse(x, y, 23 + moves.length * 4, pitched ? 12 : 23 + moves.length * 4, 0, 0, 2 * Math.PI);
+        context.strokeStyle = live.length ? '#f5aa53dd' : '#f5aa5370';
         context.setLineDash([3, 4]);
         context.stroke();
         context.setLineDash([]);
@@ -139,6 +232,7 @@ export function makeMap(data, pixelCanvas, markers, onSelect) {
     if (frame == null) frame = requestAnimationFrame(draw);
   }
   new ResizeObserver(schedule).observe(parent);
+  const stationByDistrict = stationMatches(data);
   pixelCanvas.addEventListener('pointerdown', event => {
     offset = [event.clientX - view.x, event.clientY - view.y];
     pixelCanvas.setPointerCapture(event.pointerId);
@@ -151,11 +245,13 @@ export function makeMap(data, pixelCanvas, markers, onSelect) {
   });
   pixelCanvas.addEventListener('lostpointercapture', () => { offset = null; });
   return {
-    update(next) { ({ layer, market, selected, results } = next); schedule(); },
+    update(next) { ({ layer, market, selected, result, events, cursor } = next); schedule(); },
     navigate(action) {
-      if (action === 'reset') view = { zoom: 1, x: 0, y: 0 };
+      if (action === 'pitch') pitched = !pitched;
+      else if (action === 'reset') { view = { zoom: 1, x: 0, y: 0 }; pitched = false; }
       else view.zoom = Math.max(0.62, Math.min(2.8, view.zoom * (action === 'in' ? 1.25 : 0.8)));
       schedule();
+      return pitched;
     },
   };
 }

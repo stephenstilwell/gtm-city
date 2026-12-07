@@ -2,26 +2,31 @@
 
 ## Runtime
 
-The public app is native HTML, CSS and ES modules. Canvas draws simplified land, streets and MTA stations from a pinned JSON snapshot. Accessible HTML map markers, a district selector and buttons handle interactions. The browser keeps campaign choices and numerical assumptions in local storage. The simulation is a pure function shared by the application and Node tests.
+The public app is native HTML, CSS and ES modules. Canvas draws simplified land, streets, MTA service lines and stations from local snapshots. The pitched projection draws extruded public building footprints with scaled roof heights. Colored district columns show the selected lens metric. HTML map markers, a district selector, and a daily replay slider handle interactions. The browser keeps campaign choices, target profile, assumptions and replay seed per challenge in local storage. The simulation is a pure function shared by the app and Node tests.
 
 The public site runs from a static host with `public/` as the document root. The development server binds to loopback. With an explicit private flag it can read the pre-generated local snapshot. The public artifacts contain no private account data, API keys or live provider calls.
 
 ```text
 NYC Planning + MTA -> public snapshot -> Canvas and transit evidence
-ZoomInfo MCP/REST -> private exact-domain join -> optional local cohort
-Campaigns + cohort + transit + assumptions -> model -> plan and comparisons
+ZoomInfo MCP/REST -> exact HQ ZIP or domain join -> de-identified local cohort
+Scheduled campaigns + cohort + events + transit + assumptions -> daily replay
+Daily replay + forecast distribution -> comparison and Markdown playbook
 ```
 
 ## Model
 
-Each district is a planning anchor. Six overlapping commercial areas are represented as points. Closest station complex uses longitude scaled by 0.76 and a maximum distance of roughly 440 meters. Nearby stations are context for campaign planning. The dataset supplies station entry estimates for one historical day.
+Each district is a planning anchor. The nearest station complex uses longitude scaled by 0.76 and a maximum distance of roughly 440 meters. The dataset supplies station entry estimates for one historical day. An exact HQ ZIP maps a company to a district anchor. The analysis applies to that cohort and its capture date.
 
-Moves cost fixed scenario amounts. A move can be used once per district. The model accepts moves in plan order up to available budget. For each distinct account and active channel, it looks up a base opportunity probability. A signal modifies that probability. Dinner preferentially allocates up to 18 seats to signaled accounts. Subway probability scales by the square root of station entries divided by 45,000, clamped between 0.55× and 1.35×. Missing ridership gives a neutral 1.0× multiplier.
+Each channel has a scenario price, response delay, account capacity, and values for an account without a relevant trigger and with a brand-new trigger. A move can be used once per district. The plan accepts moves in list order up to the capital limit, then evaluates them in chronological order. Waves start on day 1 plus the floor of the challenge duration times the wave index divided by four.
 
-The district combination is `1 - product(1 - p)` over channel probabilities, using an independence assumption for the base case. Per-channel effectiveness scales each base probability. Partner plus account sprint adds 4.2 percentage points for signaled accounts and 1.2 points for the others, scaled by the lower of the two effectiveness settings. The user’s overall conversion multiplier scales that result, with per-district probability capped at 0.85. The same union calculation combines district probabilities for duplicate account IDs. An expected number of qualified opportunities is the sum of each distinct account’s probability. Multiplying by ACV gives modeled pipeline.
+The model sorts eligible accounts by a decaying recent-trigger score and, for account sprints, by prior touches within 12 days. It applies the channel capacity limit after sorting. Subway rate scales with the square root of station entries divided by 45,000 and clamps to 0.55×–1.35×. A compatible event increases response effectiveness for a campaign that occurs in its window. A subway flight is modeled as six days and earns that effect in proportion to overlap. Selected events also draw a deterministic sample of eligible accounts from the other districts using a stated scenario guest-rate assumption. Sprints may follow those earlier contacts. These guests are modeled, including in private mode.
 
-The sensitivity interval is a deterministic 65%–135% valuation band. It has no statistical coverage interpretation. Qualification, ACV, and the same 30-day horizon are assumed for all plans. No campaign sequencing or actual opportunity creation is modeled. Channel coefficients are deliberately transparent scenario values and need first-party calibration before use for an actual spend approval.
+For an eligible account, the rate interpolates between base and recent-trigger rates. Readiness is `max(0, 1 - (ageDays + deploymentDay - 1) / 90)`. It multiplies by geographic context, event affinity, earlier-touch warmth, and user conversion settings as applicable. The resulting per-touch probability is clamped to 0–0.85 and applied on its response day. For an account with cumulative opportunity probability `P`, each new touch of rate `p` adds `(1-P)p`. This handles duplicate accounts across channels and districts. Multiplying the sum of unique-account probabilities by ACV gives expected pipeline.
+
+A 32-bit seeded hash provides one uniform draw per account. A replay records one opportunity when its cumulative probability passes this draw. Reseeding changes only the sampled path. The comparison computes a Poisson-binomial distribution across account probabilities. The displayed model interval uses its 10th and 90th percentiles. Goal chance is the probability of enough opportunities to reach the goal at the entered ACV. The signal-blind control keeps the ICP cohort fixed and removes trigger effects from selection and response. All strategies use the same engine.
+
+The results depend on the scenario rates, event attendance model, and the independent-outcome assumption across companies. Shared event risk, correlations, first-party sales-cycle calibration, and actual buyer travel are outside the current model. Use observed conversion data and verified event context before spend approval.
 
 ## Verification
 
-The unit suite covers budgets, invalid inputs, the two comparison strategies, overlap, transit influence, private joins and the OAuth request contract. The browser suite drives map controls, comparisons, budget enforcement, assumptions, persistence, mobile layout and the private read path. `npm run test:browser -- --private` requires a local snapshot.
+The unit suite covers budgets, alternate strategy rankings, exact distribution, response maturity, event and follow-up timing, seeded replay, deduplication, live-response shapes, and the OAuth request contract. The browser suite drives maps, replay, comparisons, campaign scheduling, ICP editing, Markdown export, persistence, mobile layout and the private read path. `npm run test:browser -- --private` requires a local snapshot.

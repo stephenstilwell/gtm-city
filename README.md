@@ -1,8 +1,8 @@
 # GTM City
 
-You have $25,000, 30 days, and one market. Build a New York City launch plan that can model $1 million in qualified pipeline.
+GTM City is a strategy simulator for launching a B2B product in New York. Its flagship challenge gives you $25,000 and 30 days to build $1 million in modeled qualified pipeline.
 
-GTM City is an interactive strategy simulator. Decide where to spend, layer physical and account-based campaigns, and see how your choices change expected qualified opportunities. Real New York streets, shoreline, and transit data set the scene.
+Choose a target profile, scout the city, schedule campaigns around events and replay the launch. NYC streets, building footprints, MTA service lines and station entries inform the map. In private mode, ZoomInfo firmographics and recent triggers determine which accounts qualify and where follow-up has leverage.
 
 ## Play locally
 
@@ -12,7 +12,9 @@ Requires Node.js 22 or later. The app has zero runtime dependencies.
 npm run dev
 ```
 
-Open http://127.0.0.1:4173. Flatiron starts with one partner pop-up so you can try pairing it with an account sprint immediately. Visit **Compare strategies** to load Broad reach or Layered launch. Use **Assumptions** to edit the budget, ACV, pipeline goal and conversion. Your plan saves in the current browser.
+Open http://127.0.0.1:4173. Use the challenge selector to switch between **The $25K launch**, **The $8K subway bet** and **The finance wedge**. Select a wave to schedule a campaign. Finish with **Replay launch**, **Compare strategies**, or **Playbook** to download the operating plan. Plans and target profiles are saved per challenge in the current browser.
+
+Try the $8K challenge first. Open the Events lens, select the Midtown event, and compare a one-station takeover with a partner pop-up and later account sprint. Change channel effectiveness or move the follow-up earlier to see how the decision shifts.
 
 ```sh
 npm test
@@ -25,7 +27,7 @@ On Windows, use `npm.cmd` if PowerShell blocks the npm script shim. The browser 
 
 Serve `public/` as the static site root. There is no build step or public API. The hosted demo uses the included NYC and MTA snapshot and explicitly fictional account cohorts, signals and event names. The application describes the provenance and model in **Data & model**.
 
-The private replay imports user-selected account assignments, ZoomInfo search matches, and optional ZoomInfo signal evidence. The [ZoomInfo runbook](docs/zoominfo.md) covers the authenticated REST path and the verified MCP import route.
+The private replay supports exact-HQ-ZIP cohorts, user-selected domain assignments, and optional ZoomInfo signal evidence. The [ZoomInfo runbook](docs/zoominfo.md) covers both the authenticated REST path and the verified multi-company MCP import.
 
 ## Project docs
 

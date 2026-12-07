@@ -8,25 +8,128 @@ export const districts = [
 ];
 
 export const channels = [
-  { id: 'subway', name: 'Subway takeover', cost: 8000, icon: 'train', color: '#ffc369', effect: 'Build familiarity near a transit hub, then convert it through follow-up.' },
-  { id: 'partner', name: 'Partner pop-up', cost: 5000, icon: 'spark', color: '#f4a863', effect: 'Borrow a scenario event audience. Pair it with an account sprint.' },
-  { id: 'dinner', name: 'Executive dinner', cost: 6500, icon: 'dinner', color: '#d0a2ee', effect: 'Focus a small event on accounts with a relevant buying signal.' },
-  { id: 'sprint', name: 'Account sprint', cost: 3500, icon: 'target', color: '#80e1bc', effect: 'Use firmographic fit and signals to prioritize founder-led follow-up.' },
+  { id: 'subway', name: 'Subway takeover', cost: 8000, icon: 'train', color: '#ffc369', capacity: 350, lag: 5, rates: [0.009, 0.021], owner: 'Growth lead', metric: 'Qualified visits from a placement-specific QR code', effect: 'Broad local reach. Strongest around a matching event and a high-entry station.' },
+  { id: 'partner', name: 'Partner pop-up', cost: 5000, icon: 'spark', color: '#f4a863', capacity: 72, lag: 4, rates: [0.043, 0.115], owner: 'Partnerships lead', metric: 'Qualified introductions accepted by both sides', effect: 'Borrow an audience during its event window. Save a later wave for follow-up.' },
+  { id: 'dinner', name: 'Executive dinner', cost: 6500, icon: 'dinner', color: '#d0a2ee', capacity: 18, lag: 5, rates: [0.085, 0.32], owner: 'Founder', metric: 'ICP attendees who agree to a discovery call', effect: 'Small capacity, with seats prioritized by the most recent matching signal.' },
+  { id: 'sprint', name: 'Account sprint', cost: 3500, icon: 'target', color: '#80e1bc', capacity: 68, lag: 3, rates: [0.05, 0.16], owner: 'Sales lead', metric: 'Qualified meetings held with target accounts', effect: 'Prioritize matching signals and earlier campaign engagement.' },
 ];
 
 export const presets = {
-  reach: { name: 'Broad reach', moves: [['midtown', 'subway'], ['hudson', 'subway'], ['fidi', 'subway']] },
-  layered: { name: 'Layered launch', moves: [['flatiron', 'partner'], ['flatiron', 'sprint'], ['flatiron', 'subway'], ['fidi', 'dinner']] },
+  reach: { name: 'Broad reach', moves: [['midtown', 'subway', 1], ['hudson', 'subway', 2], ['fidi', 'subway', 2]] },
+  layered: { name: 'Layered launch', moves: [['flatiron', 'partner', 2], ['flatiron', 'sprint', 3], ['flatiron', 'subway', 1], ['fidi', 'dinner', 3]] },
 };
 
+export const sectors = { software: 'Software & IT', finance: 'Finance & fintech', enterprise: 'Business services', other: 'Other / unknown' };
+export const sizeBands = { small: 'Under 100', mid: '100–499', large: '500+', unknown: 'Unknown' };
+export const triggers = { intent: 'Research intent', expansion: 'Expansion', leadership: 'Leadership change', partnership: 'Partnership', launch: 'Product launch' };
+
+export const challenges = {
+  launch: {
+    name: 'The $25K launch', title: 'Take on New York.', days: 30, focus: 'flatiron', budget: 25000, target: 1000000, acv: 65000,
+    brief: 'Build a qualified pipeline across the city before your first month runs out.',
+    initial: [['flatiron', 'partner', 2]], presets,
+    events: [
+      { district: 'midtown', name: 'Enterprise Tech Week', start: 1, end: 5, sectors: ['software', 'enterprise'], guestRate: 0.12 },
+      { district: 'flatiron', name: 'Cloud Builders Forum', start: 8, end: 12, sectors: ['software'], guestRate: 0.1 },
+      { district: 'fidi', name: 'Risk Leaders Roundtable', start: 15, end: 18, sectors: ['finance', 'enterprise'] },
+    ],
+  },
+  ship: {
+    name: 'The $8K subway bet', title: 'Own the commute.', days: 14, focus: 'midtown', budget: 8000, target: 210000, acv: 35000,
+    brief: 'A partner is bringing builders into town. Decide how much of the audience you can borrow.',
+    initial: [],
+    icp: { sector: 'software' },
+    costs: { sprint: 3000 },
+    presets: {
+      reach: { name: 'One station, one shot', moves: [['midtown', 'subway', 2]] },
+      layered: { name: 'Partner and follow up', moves: [['midtown', 'partner', 2], ['midtown', 'sprint', 3]] },
+    },
+    events: [
+      { district: 'midtown', name: 'Ship Week builders meetup', start: 4, end: 7, sectors: ['software'], guestRate: 0.45 },
+      { district: 'dumbo', name: 'Developer demo night', start: 8, end: 10, sectors: ['software'] },
+    ],
+  },
+  finance: {
+    name: 'The finance wedge', title: 'Win the first room.', days: 21, focus: 'fidi', budget: 16000, target: 900000, acv: 85000,
+    brief: 'Earn your first finance customers by turning a concentrated local audience into qualified meetings.',
+    initial: [['fidi', 'dinner', 2]],
+    icp: { sector: 'finance' },
+    presets: {
+      reach: { name: 'Transit-first launch', moves: [['fidi', 'subway', 2], ['hudson', 'subway', 2]] },
+      layered: { name: 'Roundtable and follow-up', moves: [['fidi', 'dinner', 2], ['fidi', 'sprint', 3], ['hudson', 'partner', 3]] },
+    },
+    events: [
+      { district: 'fidi', name: 'Finance Operators Roundtable', start: 6, end: 10, sectors: ['finance'] },
+      { district: 'hudson', name: 'Fintech Partner Forum', start: 11, end: 15, sectors: ['finance', 'software'] },
+    ],
+  },
+};
+
+export function phaseStarts(challenge) {
+  return Array.from({ length: 4 }, (_, index) => 1 + Math.floor(index * challenge.days / 4));
+}
+
+export function campaignCost(channel, challenge = challenges.launch) {
+  return challenge.costs?.[channel.id] ?? channel.cost;
+}
+
+function allowed(value, choices) {
+  return typeof value === 'string' && Object.hasOwn(choices, value) ? value : '';
+}
+
+export function validateIcp(input = {}) {
+  return {
+    name: typeof input.name === 'string' ? input.name.trim().slice(0, 60) : '',
+    sector: allowed(input.sector, sectors),
+    size: allowed(input.size, sizeBands),
+    trigger: allowed(input.trigger, triggers),
+    strict: input.strict === true || input.strict === 'on',
+  };
+}
+
+export function matchedSignal(account, trigger) {
+  const records = account.evidence ?? (account.signal ? [{ kind: account.signal, age: 0 }] : []);
+  return records.find(signal => (!trigger || signal.kind === trigger) && signal.age >= 0 && signal.age <= 90);
+}
+
+export function applyIcp(market, profile = {}) {
+  const icp = validateIcp(profile);
+  return {
+    ...market,
+    icp,
+    districts: Object.fromEntries(districts.map(({ id }) => {
+      const original = market.districts[id]?.accounts ?? [];
+      const accounts = original.filter(account =>
+        (!icp.sector || icp.sector === (account.sector ?? 'other')) &&
+        (!icp.size || icp.size === (account.size ?? 'unknown')))
+        .map(account => ({ ...account, relevant: matchedSignal(account, icp.trigger) ?? null }))
+        .filter(account => !icp.strict || account.relevant);
+      return [id, { count: accounts.length, available: original.length, signaled: accounts.filter(account => account.relevant).length, accounts }];
+    })),
+  };
+}
+
 export function makeFixture() {
+  const mix = {
+    midtown: ['software', 'software', 'enterprise', 'finance'],
+    hudson: ['finance', 'finance', 'software', 'enterprise'],
+    flatiron: ['software', 'software', 'software', 'enterprise'],
+    fidi: ['finance', 'finance', 'finance', 'software', 'enterprise'],
+    dumbo: ['software', 'software', 'enterprise'],
+    lic: ['enterprise', 'enterprise', 'software', 'other'],
+  };
   return {
     source: 'fixture',
     districts: Object.fromEntries(districts.map(district => [district.id, {
       count: district.total, signaled: district.ready,
       accounts: Array.from({ length: district.total }, (_, i) => ({
         id: `${district.id}-${i + 1}`,
-        signal: i < district.ready ? ['Intent', 'Expansion', 'Leadership change'][i % 3] : null,
+        sector: mix[district.id][i % mix[district.id].length],
+        size: ['small', 'mid', 'large'][(i * 7 + Math.floor(i / 4)) % 3],
+        evidence: i < district.ready ? [{
+          kind: Object.keys(triggers)[i % 5],
+          age: (i * 7 + 3) % 48,
+        }] : [],
       })),
     }])),
   };

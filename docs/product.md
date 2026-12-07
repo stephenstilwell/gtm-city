@@ -32,3 +32,33 @@ An OOH site planner would be easy to explain but overlap with Vistar. An account
 ## Competition constraints
 
 The participant brief sets a five-minute video maximum and four 25-point criteria covering ZoomInfo data integration, creativity, usefulness, and execution. ZoomInfo’s reposted announcement and Henry’s public post list a December 7 kickoff, a December 13 public demo on LinkedIn or X with `#ZoominfoContest`, and a submission form deadline of December 13 at 11:59 PM ET. They also list a $2,000 first-place prize and the New York dinner for five winners. The formal rules page did not return readable text in this environment. The exact legal terms, rubric, and video cap still need direct confirmation. [Contest](https://www.zoominfo.com/builder-contest), [rules](https://www.zoominfo.com/builder-contest-rules), [ZoomInfo’s repost](https://zm.linkedin.com/company/zoominfo/), [Henry’s public post mirror](https://teapawt.net/HenryLSchuck).
+
+## Judging audit
+
+| Criterion | Original weakness | Implemented response | Highest remaining risk |
+| --- | --- | --- | --- |
+| ZoomInfo data integration | A single verified match proved connectivity, with minimal influence on strategy. | ZIP-verified cohorts and signal-first enrichment. Company and trigger evidence now alter account eligibility, sortable priority, and response assumptions. The same plan can be replayed without trigger prioritization. | Live app OAuth and authorized public display remain open. The validated cohort is small and concentrated. |
+| Creativity and originality | A dark map with instant add/remove interactions felt like a dashboard. | Three challenges, events lenses, pitched data columns, player-chosen campaign waves and seeded replay. The $8K challenge turns borrowed audience into a decision. | More strategic tension could come from competing event calendars, calendars with real dates and team capacity. |
+| Real-world usefulness | Fixed rates and a preset pairing had weak decision support. | Custom ICPs, campaign maturity, overlap, audience capacity, goal probability, and exportable playbooks with owners and evidence. | Real venue quotes, event audience evidence, and CRM outcome calibration are still needed to approve spend. |
+| Execution and demo | One scenario and a single comparison provided little to discover. | A complete inspect → schedule → replay → compare → export loop works on desktop and mobile. All basemap data ships with the application. | Public hosting and video remain ahead. A public demo needs a rights-cleared way to show the live ZoomInfo effect. |
+
+## Interface research
+
+Civilization VII’s map lenses expose one decision at a time on a common geographic surface. GTM City uses that pattern for account fit, triggers, event windows, and transit. Frostpunk 2 attaches constraints to districts, which informed district-specific evidence and placement. Kepler.gl uses time playback to clarify changing geospatial layers. GTM City’s replay uses the same idea to show when campaigns begin and when pipeline materializes. [Civilization VII lenses](https://support.civilization.com/hc/en-us/articles/55328611080339-Civilization-VII-Patch-Notes-September-15-2026), [Frostpunk 2 districts](https://www.youtube.com/watch?v=RWCm996FcX0), [Kepler.gl playback](https://docs.kepler.gl/docs/user-guides/h-playback).
+
+ArcGIS Business Analyst’s suitability analysis makes the input criteria visible when sites are ranked. GTM City applies that idea by tying each opportunity to a target profile, evidence and timing. MapLibre can extrude buildings from WebGL vector tiles. For the bounded area, the pitched Canvas view can ship a smaller local data snapshot. It combines actual NYC building outlines and scaled roof heights with colored data columns for account, trigger, transit or event counts. [ArcGIS suitability analysis](https://doc.esri.com/en/arcgis-business-analyst/latest/web/suitability-analysis.html), [MapLibre 3D example](https://maplibre.org/maplibre-gl-js/docs/examples/display-buildings-in-3d/), [NYC building footprints](https://data.cityofnewyork.us/d/5zhs-2jue).
+
+## Model review
+
+These checks use the fictional cohort and pinned MTA inputs. They evaluate the mechanics and their sensitivity to assumptions.
+
+| $8K challenge | Expected pipeline | Modeled reach |
+| --- | ---: | ---: |
+| Subway takeover with the default assumptions | $114K | 155 accounts |
+| Event pop-up then account sprint with the default assumptions | $550K | 72 accounts |
+| Same $8K plan with the sprint before the pop-up | $429K | — |
+| Same $8K plan with both campaigns in the last wave | $130K | — |
+| Subway, at 200% channel effectiveness in a weak-partner case | $228K | 155 accounts |
+| Partner and sprint, both at 35% effectiveness in that case | $188K | 72 accounts |
+
+The modeled broad-reach strategy can cover more accounts. Revenue efficiency depends on conversion assumptions and correct scheduling. The test suite independently checks probability mass, one-opportunity-per-company deduplication, deterministic replay, elapsed spend, and rank reversal. Conversion coefficients and event attendance have yet to be calibrated against an actual campaign.

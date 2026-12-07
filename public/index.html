@@ -16,6 +16,7 @@
       <a class="brand" href="./"><img src="./mark.svg" width="34" height="34" alt=""><span>GTM CITY</span></a>
       <span class="top-divider"></span><span class="top-location">NEW YORK CITY</span>
       <nav aria-label="Workspace">
+        <button id="icp-button" class="utility">Target profile</button>
         <button id="assumptions-button" class="utility">Assumptions</button>
         <button id="sources-button" class="utility">Data &amp; model</button>
       </nav>
@@ -24,15 +25,15 @@
   <main class="shell">
     <section class="mission" aria-labelledby="mission-title">
       <div>
-        <div class="eyebrow"><span class="status-dot"></span> 30-DAY LAUNCH SIMULATION</div>
+        <div class="eyebrow"><span class="status-dot"></span><label><span class="sr-only">Choose challenge</span><select id="challenge-select"></select></label><span id="mission-days"></span></div>
         <h1 id="mission-title">Take on New York.</h1>
         <p id="mission-copy">You have $25,000 to build $1M in qualified pipeline.</p>
       </div>
       <div class="scoreboard" id="scoreboard" aria-live="polite"></div>
     </section>
     <div class="command-bar">
-      <div class="command-title"><span class="command-icon" data-icon="map"></span><h2>Market map</h2><span id="source-badge" class="source-badge">DEMO COHORTS</span></div>
-      <div class="command-actions"><button id="compare-button" class="secondary"><span data-icon="compare"></span> Compare strategies</button></div>
+      <div class="command-title"><span class="command-icon" data-icon="map"></span><h2>Market map</h2><button id="source-badge" class="source-badge" title="Show cohort provenance">DEMO COHORTS</button></div>
+      <div class="command-actions"><button id="compare-button" class="secondary"><span data-icon="compare"></span> Compare strategies</button><button id="brief-button" class="secondary"><span data-icon="ledger"></span> Playbook</button></div>
     </div>
     <section class="workspace" aria-label="Campaign planning">
       <div class="map-panel" aria-label="Interactive New York City market map">
@@ -41,6 +42,7 @@
         <div id="map-error" class="map-error" hidden>NYC geography is unavailable. Use the district selector to continue.</div>
         <div class="map-controls" id="layer-controls" aria-label="Map layers"></div>
         <div class="map-navigation" aria-label="Map navigation">
+          <button id="pitch-button" data-map="pitch" aria-label="Toggle 3D data columns" aria-pressed="false" title="3D data columns">3D</button>
           <button data-map="in" aria-label="Zoom in">+</button>
           <button data-map="out" aria-label="Zoom out">−</button>
           <button data-map="reset" aria-label="Reset map view" data-icon="target"></button>
@@ -52,6 +54,15 @@
         <div id="district-detail"></div>
         <div id="playbook"></div>
       </aside>
+    </section>
+    <section class="timeline" aria-labelledby="timeline-title">
+      <div class="timeline-head">
+        <div class="command-title"><span class="command-icon" data-icon="clock"></span><h2 id="timeline-title">Launch timeline</h2></div>
+        <div class="timeline-actions"><button id="seed-button" class="utility" title="Draw a different simulated outcome">Reseed</button><button id="replay-button" class="primary"><span data-icon="run"></span> Replay launch</button></div>
+      </div>
+      <div id="phases" class="phases" aria-label="Campaign deployment waves"></div>
+      <label class="scrubber"><span id="replay-day">Day 0</span><input id="day-range" type="range" min="0" value="0" aria-label="Replay day"><output id="replay-result" for="day-range"></output></label>
+      <div id="timeline-events" class="timeline-events"></div>
     </section>
     <section class="ledger" aria-labelledby="ledger-title">
       <div class="ledger-heading"><div class="command-title"><span class="command-icon" data-icon="ledger"></span><h2 id="ledger-title">Campaign plan</h2><span id="move-count"></span></div><button id="clear-button" class="utility">Clear plan</button></div>

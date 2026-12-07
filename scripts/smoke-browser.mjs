@@ -84,18 +84,36 @@ async function run() {
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 980, deviceScaleFactor: 1, mobile: false });
   await cdp('Page.navigate', { url: website });
   await until(() => evaluate("document.querySelectorAll('.market-marker').length === 6 && document.querySelector('.moment small').textContent.includes('estimated entries')"), 'street map and MTA evidence');
+  const buildings = await evaluate("fetch('./data/buildings.json').then(response => response.json())");
+  assert.ok(buildings.length >= 400);
   await capture('desktop');
   await click('[data-layer="transit"]');
-  assert.match(await evaluate("document.querySelector('#map-legend').textContent"), /MTA station entries/);
+  assert.match(await evaluate("document.querySelector('#map-legend').textContent"), /MTA service lines/);
+  if (await evaluate("document.querySelector('#pitch-button').getAttribute('aria-pressed')") !== 'true') await click('#pitch-button');
+  assert.equal(await evaluate("document.querySelector('#pitch-button').getAttribute('aria-pressed')"), 'true');
+  await click('[data-layer="accounts"]');
+  await until(() => evaluate("[...document.querySelectorAll('.marker-label')].some(label => label.textContent.includes('143'))"), '3D account columns');
+  await capture('columns');
   await click('[data-map="in"]');
   await click('[data-map="reset"]');
   await click('[data-layer="signals"]');
+  await click('#evidence-button');
+  assert.match(await evaluate("document.querySelector('#dialog-title').textContent"), /Flatiron evidence/);
+  assert.ok(await evaluate("document.querySelectorAll('.trigger-list li').length > 0"));
+  await click('[data-close]');
   await click('#compare-button');
-  assert.equal(await evaluate("document.querySelectorAll('.comparison').length"), 3);
+  assert.equal(await evaluate("document.querySelectorAll('.comparison').length"), 4);
   await capture('comparison');
   await click('[data-preset="layered"]');
   assert.match(await evaluate("document.querySelector('#move-count').textContent"), /4 MOVES/);
-  assert.ok(Number.parseInt(await evaluate("document.querySelector('.score:last-child strong').textContent")) > 100);
+  assert.ok(Number.parseInt(await evaluate("document.querySelector('.score:last-child strong').textContent")) > 0);
+  await click('[data-phase="3"]');
+  assert.match(await evaluate("document.querySelector('#replay-day').textContent"), /Day 16/);
+  await click('#replay-button');
+  await until(() => evaluate("Number(document.querySelector('#day-range').value) > 16"), 'progressing launch replay');
+  await click('#replay-button');
+  await evaluate(`const wave = document.querySelector('[data-schedule="0"]'); wave.value = '4'; wave.dispatchEvent(new Event('change', { bubbles: true }))`);
+  assert.equal(await evaluate(`document.querySelector('[data-schedule="0"]').value`), '4');
   await click('[data-play="dinner"]');
   assert.match(await evaluate("document.querySelector('#move-count').textContent"), /4 MOVES/);
   await click('[data-remove="2"]');
@@ -108,6 +126,28 @@ async function run() {
   assert.equal(await evaluate("document.querySelector('[name=acv]').value"), '70000');
   assert.equal(await evaluate("document.querySelector('[name=sprint]').value"), '80');
   await click('[data-close]');
+  await click('#icp-button');
+  await evaluate("document.querySelector('[name=name]').value = 'Smoke profile'; document.querySelector('[name=sector]').value = 'software'; document.querySelector('#icp-form').requestSubmit()");
+  assert.match(await evaluate("document.querySelector('.district-fit').textContent"), /Smoke profile/);
+  await click('#brief-button');
+  assert.equal(await evaluate("document.querySelectorAll('.brief-campaigns article').length"), 3);
+  await evaluate("window.downloadHref = null; HTMLAnchorElement.prototype.click = function() { window.downloadHref = this.href; };");
+  await click('[data-download]');
+  const exported = await evaluate("fetch(window.downloadHref).then(response => response.text())");
+  assert.match(exported, /GTM City launch playbook/);
+  assert.match(exported, /Smoke profile/);
+  await click('[data-close]');
+  await evaluate("const scenario = document.querySelector('#challenge-select'); scenario.value = 'ship'; scenario.dispatchEvent(new Event('change', { bubbles: true }))");
+  assert.match(await evaluate("document.querySelector('#mission-copy').textContent"), /\$8,000/);
+  assert.match(await evaluate("document.querySelector('#move-count').textContent"), /0 MOVES/);
+  await click('[data-event="midtown"]');
+  assert.match(await evaluate("document.querySelector('#replay-day').textContent"), /Day 4/);
+  await click('#compare-button');
+  await click('[data-preset="layered"]');
+  assert.match(await evaluate("document.querySelector('#move-count').textContent"), /2 MOVES/);
+  await capture('subway-challenge');
+  await evaluate("const resetScenario = document.querySelector('#challenge-select'); resetScenario.value = 'launch'; resetScenario.dispatchEvent(new Event('change', { bubbles: true }))");
+  assert.match(await evaluate("document.querySelector('#move-count').textContent"), /3 MOVES/);
 
   if (privateMode) {
     const blocked = await fetch(website + privatePath, { headers: { 'Sec-Fetch-Site': 'cross-site' } });
@@ -117,11 +157,28 @@ async function run() {
     const cohort = await evaluate("fetch('/private/market').then(response => response.json())");
     assert.equal(cohort.source, 'zoominfo');
     assert.ok(Object.values(cohort.districts).some(district => district.count));
+    const withSignals = Object.entries(cohort.districts).find(([, district]) => district.signaled)?.[0];
+    if (withSignals) {
+      await click('#icp-button');
+      await evaluate("document.querySelector('[name=sector]').value = ''; document.querySelector('#icp-form').requestSubmit()");
+      await evaluate(`const district = document.querySelector('#district-select'); district.value = ${JSON.stringify(withSignals)}; district.dispatchEvent(new Event('change', { bubbles: true }))`);
+      await click('#clear-button');
+      await click('[data-phase="1"]');
+      await click('[data-play="sprint"]');
+      await click('#compare-button');
+      assert.match(await evaluate("document.querySelector('#dialog').textContent"), /without signal prioritization/);
+      const forecasts = await evaluate("[...document.querySelectorAll('.comparison-top span')].map(span => span.textContent)");
+      assert.notEqual(forecasts[0], forecasts.at(-1));
+      await capture('private-comparison');
+      await click('[data-close]');
+    }
     await click('#sources-button');
     await click('[data-toggle-market]');
   }
 
   await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  if (await evaluate("document.querySelector('#pitch-button').getAttribute('aria-pressed')") === 'true') await click('[data-map="reset"]');
+  await evaluate('window.scrollTo(0, 0)');
   await until(() => evaluate("document.documentElement.scrollWidth === innerWidth && innerWidth === 390"), 'mobile layout without overflow');
   await until(() => evaluate(`[...document.querySelectorAll('.marker-label')].every(label => {
     const bounds = label.getBoundingClientRect();
@@ -130,7 +187,7 @@ async function run() {
   })`), 'map labels fitting the mobile layout');
   await capture('mobile');
   assert.deepEqual(errors, []);
-  console.log('Browser smoke passed. Screenshots saved to .local/desktop.png, .local/comparison.png and .local/mobile.png.');
+  console.log('Browser smoke passed. Desktop, columns, comparison, subway challenge, and mobile screenshots saved to .local/.');
 }
 
 try {

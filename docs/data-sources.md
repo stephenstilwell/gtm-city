@@ -5,14 +5,16 @@
 | Shoreline-clipped land | [NYC Borough Boundaries](https://data.cityofnewyork.us/d/gthc-hcne) | Public simplified borough land shapes. |
 | Official mapped street centerlines | [NYC Planning Digital City Map](https://services5.arcgis.com/GfwWNkhOj9bNBqoJ/ArcGIS/rest/services/DCM_Street_Center_Line/FeatureServer) | Public linework inside the playable bounds. Mapped streets may include unbuilt streets. |
 | Subway station complexes | [MTA Stations and Complexes](https://data.ny.gov/d/5f5g-n3cz) | Public names, routes and locations. |
+| Subway service lines | [MTA Subway Service Lines](https://catalog.data.gov/dataset/mta-subway-service-lines) | Public service geometry on the transit lens. Lines show service geography, without modeling station-to-station travel or rider jobs. |
+| Building geometry and roof height | [NYC Building Footprints](https://data.cityofnewyork.us/d/5zhs-2jue) | 437 tall-building roof outlines in the launch area, with heights in feet. The pitched view exaggerates and caps heights for legibility. Colored district columns label the active lens count. |
 | Estimated subway station entries | [MTA Hourly Ridership 2020–2024](https://data.ny.gov/d/wujg-7c2s) | Sum of estimated subway entries by complex on October 15, 2024. All hour and fare classes included, excluding non-subway modes. |
 | District anchor, station selection | Project planning anchors and nearest geographic station | Inference. District boundaries and audience movement are outside this calculation. |
-| Demo accounts, signal categories, and events | Fictional project fixture | Makes the public scenario playable with zero provider calls. |
-| Private company evidence | ZoomInfo Search Companies via MCP or Standard App OAuth | Exact-domain match against a user-selected cohort. Private snapshot aliases vendor IDs and removes organization names and fields. |
-| Private signal evidence | ZoomInfo company signals MCP import | Recent signal presence by matched company, within 90 days as of import. Roadmap calls for topic relevance and verified event windows. |
+| Demo accounts, signal categories, and events | Fictional project fixture | Includes sector, size, trigger type and age, wave windows, and assumed guest rates. The Ship Week challenge is inspired by the campaign described by Henry Schuck. All challenge outcomes are simulations. |
+| Private company evidence | ZoomInfo Company Search and Enrich via MCP or standard-app domain search | Exact verified HQ ZIP buckets for redeemed records or operator-specified domain assignments. The snapshot contains aliased account IDs, sector groups, and size bands. |
+| Private signal evidence | ZoomInfo Search Scoops and Company Signals via MCP | Joined to ZoomInfo company IDs, classified by provider category, dated, and minimized to kind and age. Recent is at most 90 days at import. |
 | Campaign costs, conversion, ACV | Model and editable scenario inputs | Generate simulated expected pipeline. These values are not quotes, observed performance, or forecasts calibrated on a real campaign. |
 
-Run `npm run data:nyc` to refresh the snapshot from publisher endpoints. The ridership date is pinned. Current station and street geometry is fetched at refresh time, so coverage can differ when the upstream data changes. NYC Open Data and MTA attribution appear in the product.
+Run `npm run data:nyc` to refresh the snapshots from publisher endpoints. The ridership date is pinned. Station, route and street geometry are fetched at refresh time, so coverage can differ when upstream data changes. NYC Open Data and MTA attribution appear in the product.
 
 ## Evaluated for expansion
 
