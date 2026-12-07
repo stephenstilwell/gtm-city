@@ -1,0 +1,14 @@
+{
+  "name": "gtm-city",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "test": "node --test",
+    "test:browser": "node scripts/smoke-browser.mjs",
+    "data:nyc": "node scripts/import-nyc.mjs",
+    "data:zoominfo": "node --env-file-if-exists=.env scripts/zoominfo.mjs"
+  }
+}

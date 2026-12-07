@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildSnapshot, searchDomains, validateCohort } from '../scripts/zoominfo.mjs';
+
+const accounts = [{ domain: 'https://www.example.net/', district: 'flatiron' }, { domain: 'example.com', district: 'fidi' }];
+const records = [
+  { id: '-123', attributes: { website: 'www.example.net', name: 'Example private record' } },
+  { id: '2', attributes: { website: 'example.com' } },
+  { id: '3', attributes: { website: 'example.com' } },
+];
+
+test('joins company and recent signal evidence by ID and omits raw ZoomInfo data', () => {
+  const assignments = validateCohort({ accounts: [...accounts, { domain: 'example.net', district: 'midtown' }] });
+  const signals = [{ status: 'success', company: { zoominfoCompanyId: -123 }, signals: [
+    { date: '2026-06-01', signalType: 'intent' }, { date: '2026-12-03', signalType: 'scoop', summary: 'private' },
+  ] }];
+  const snapshot = buildSnapshot(assignments, records, signals, new Date('2026-12-07'));
+  assert.equal(snapshot.missing, 1);
+  assert.equal(snapshot.districts.fidi.count, 0);
+  assert.deepEqual(snapshot.districts.flatiron.accounts, [{ id: 'private-1', signal: 'scoop' }]);
+  assert.deepEqual(snapshot.districts.midtown.accounts, snapshot.districts.flatiron.accounts);
+  assert.doesNotMatch(JSON.stringify(snapshot), /-123|example|summary/);
+});
+
+test('exchanges app credentials once and sends exact-domain searches through the documented path', async () => {
+  const calls = [];
+  const request = async (url, options) => {
+    calls.push({ url, options });
+    return Response.json(calls.length === 1 ? { access_token: 'test-token' } : { data: records.slice(0, 1) });
+  };
+  const assignments = validateCohort({ accounts: [accounts[0], { domain: 'example.net', district: 'midtown' }] });
+  assert.deepEqual(await searchDomains(assignments, { id: 'test', secret: 'secret' }, request), records.slice(0, 1));
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].url.pathname, '/gtm/oauth/v1/token');
+  assert.equal(calls[0].options.body.get('scope'), 'api:data:company');
+  assert.equal(calls[1].url.pathname, '/gtm/data/v1/companies/search');
+  assert.equal(calls[1].options.headers.Authorization, 'Bearer test-token');
+  assert.deepEqual(JSON.parse(calls[1].options.body).data.attributes, { companyWebsite: 'example.net' });
+});
+
+test('reports entitlement errors without including the remote response body', async () => {
+  const request = async () => new Response('private data', { status: 403 });
+  await assert.rejects(searchDomains(accounts, { id: 'test', secret: 'secret' }, request), error => {
+    assert.match(error.message, /HTTP 403/);
+    assert.doesNotMatch(error.message, /private data/);
+    return true;
+  });
+});

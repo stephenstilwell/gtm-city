@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+
+const edge = process.env.BROWSER_PATH ?? (process.platform === 'win32' ?
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe' : 'chromium');
+const root = fileURLToPath(new URL('..', import.meta.url));
+const local = join(root, '.local');
+const port = Number(process.env.SMOKE_PORT ?? 4174);
+const website = `http://127.0.0.1:${port}`;
+const privateMode = process.argv.includes('--private');
+const privatePath = '/private/market';
+const children = [];
+let socket;
+
+function start(binary, args, extra = {}) {
+  const child = spawn(binary, args, { cwd: root, windowsHide: true, stdio: 'ignore', ...extra });
+  child.on('error', error => { console.error(error.message); process.exitCode = 1; });
+  children.push(child);
+  return child;
+}
+
+async function until(operation, description) {
+  for (let attempt = 0; attempt < 80; attempt++) {
+    const result = await operation().catch(() => null);
+    if (result) return result;
+    await delay(125);
+  }
+  throw new Error(`Timed out waiting for ${description}`);
+}
+
+async function run() {
+  await mkdir(local, { recursive: true });
+  const profile = await mkdtemp(join(local, 'browser-'));
+  start(process.execPath, ['scripts/serve.mjs', ...(privateMode ? ['--private'] : [])], { env: { ...process.env, PORT: String(port) } });
+  await until(async () => (await fetch(website)).ok, 'local preview');
+  if (!privateMode) assert.equal((await fetch(website + privatePath)).status, 404);
+  assert.equal((await fetch(website + '/.local/market.json')).status, 404);
+  start(edge, ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-background-networking',
+    '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank']);
+  const debugPort = await until(async () => (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split(/\r?\n/)[0], 'Edge debugging port');
+  const tab = await until(async () => {
+    const targets = await fetch(`http://127.0.0.1:${debugPort}/json/list`).then(response => response.json());
+    return targets.find(target => target.type === 'page');
+  }, 'browser tab');
+  socket = new WebSocket(tab.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve, { once: true });
+    socket.addEventListener('error', reject, { once: true });
+  });
+  const pending = new Map();
+  const errors = [];
+  let id = 0;
+  socket.addEventListener('message', event => {
+    const message = JSON.parse(event.data);
+    if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.text);
+    const waiting = pending.get(message.id);
+    if (!waiting) return;
+    pending.delete(message.id);
+    if (message.error) waiting.reject(new Error(message.error.message));
+    else waiting.resolve(message.result);
+  });
+  function cdp(method, params = {}) {
+    return new Promise((resolve, reject) => {
+      pending.set(++id, { resolve, reject });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async function evaluate(expression) {
+    const result = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+    return result.result.value;
+  }
+  const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  async function capture(name) {
+    const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
+    await writeFile(join(local, name + '.png'), Buffer.from(data, 'base64'));
+  }
+  await cdp('Runtime.enable');
+  await cdp('Page.enable');
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 980, deviceScaleFactor: 1, mobile: false });
+  await cdp('Page.navigate', { url: website });
+  await until(() => evaluate("document.querySelectorAll('.market-marker').length === 6 && document.querySelector('.moment small').textContent.includes('estimated entries')"), 'street map and MTA evidence');
+  await capture('desktop');
+  await click('[data-layer="transit"]');
+  assert.match(await evaluate("document.querySelector('#map-legend').textContent"), /MTA station entries/);
+  await click('[data-map="in"]');
+  await click('[data-map="reset"]');
+  await click('[data-layer="signals"]');
+  await click('#compare-button');
+  assert.equal(await evaluate("document.querySelectorAll('.comparison').length"), 3);
+  await capture('comparison');
+  await click('[data-preset="layered"]');
+  assert.match(await evaluate("document.querySelector('#move-count').textContent"), /4 MOVES/);
+  assert.ok(Number.parseInt(await evaluate("document.querySelector('.score:last-child strong').textContent")) > 100);
+  await click('[data-play="dinner"]');
+  assert.match(await evaluate("document.querySelector('#move-count').textContent"), /4 MOVES/);
+  await click('[data-remove="2"]');
+  assert.match(await evaluate("document.querySelector('#move-count').textContent"), /3 MOVES/);
+  await click('#assumptions-button');
+  await evaluate("document.querySelector('[name=acv]').value = '70000'; document.querySelector('[name=sprint]').value = '80'; document.querySelector('#assumptions-form').requestSubmit()");
+  await cdp('Page.reload');
+  await until(() => evaluate("document.querySelector('#move-count').textContent.includes('3 MOVES')"), 'persisted plan');
+  await click('#assumptions-button');
+  assert.equal(await evaluate("document.querySelector('[name=acv]').value"), '70000');
+  assert.equal(await evaluate("document.querySelector('[name=sprint]').value"), '80');
+  await click('[data-close]');
+
+  if (privateMode) {
+    const blocked = await fetch(website + privatePath, { headers: { 'Sec-Fetch-Site': 'cross-site' } });
+    assert.equal(blocked.status, 404);
+    await cdp('Page.navigate', { url: website + '/?private' });
+    await until(() => evaluate("document.querySelector('#source-badge').textContent === 'PRIVATE ZOOMINFO'"), 'private ZoomInfo cohort');
+    const cohort = await evaluate("fetch('/private/market').then(response => response.json())");
+    assert.equal(cohort.source, 'zoominfo');
+    assert.ok(Object.values(cohort.districts).some(district => district.count));
+    await click('#sources-button');
+    await click('[data-toggle-market]');
+  }
+
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await until(() => evaluate("document.documentElement.scrollWidth === innerWidth && innerWidth === 390"), 'mobile layout without overflow');
+  await until(() => evaluate(`[...document.querySelectorAll('.marker-label')].every(label => {
+    const bounds = label.getBoundingClientRect();
+    const map = document.querySelector('.map-panel').getBoundingClientRect();
+    return bounds.left >= map.left && bounds.right <= map.right;
+  })`), 'map labels fitting the mobile layout');
+  await capture('mobile');
+  assert.deepEqual(errors, []);
+  console.log('Browser smoke passed. Screenshots saved to .local/desktop.png, .local/comparison.png and .local/mobile.png.');
+}
+
+try {
+  await Promise.race([run(), delay(45000, undefined, { ref: false }).then(() => { throw new Error('Browser smoke timed out'); })]);
+} finally {
+  socket?.close();
+  for (const child of children.reverse()) child.kill();
+}
