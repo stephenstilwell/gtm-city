@@ -18,11 +18,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  package:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,6 +31,23 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: public/
+
+  deploy:
+    needs: package
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
+    steps:
       - name: Deploy to Pages
         id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      # Artifact discovery can lag upload completion (actions/deploy-pages#451).
+      - name: Wait for artifact discovery before retrying
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+      - name: Retry Pages deployment
+        id: retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
