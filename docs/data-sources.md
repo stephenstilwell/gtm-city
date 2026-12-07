@@ -12,6 +12,8 @@
 | Demo accounts, signal categories, and events | Fictional project fixture | Includes sector, size, trigger type and age, wave windows, and assumed guest rates. The Ship Week challenge is inspired by the campaign described by Henry Schuck. All challenge outcomes are simulations. |
 | Private company evidence | ZoomInfo Company Search and Enrich via MCP or standard-app domain search | Exact verified HQ ZIP buckets for redeemed records or operator-specified domain assignments. The snapshot contains aliased account IDs, sector groups, and size bands. |
 | Private signal evidence | ZoomInfo Search Scoops and Company Signals via MCP | Joined to ZoomInfo company IDs, classified by provider category, dated, and minimized to kind and age. Recent is at most 90 days at import. |
+| Parent relationship | ZoomInfo Enrich Companies, when present | Imported parent IDs are replaced with a local alias shared by known related companies. Audiences can include subsidiaries independently. Opportunity math treats the known group as one buyer. |
+| Custom commercial event | User-provided planning inputs | Sector, dates, district and visiting audience assumption affect campaign timing, projected attendance and optimization. Labels are user-supplied and do not imply independent verification. |
 | Campaign costs, conversion, ACV | Model and editable scenario inputs | Generate simulated expected pipeline. These values are not quotes, observed performance, or forecasts calibrated on a real campaign. |
 
 Run `npm run data:nyc` to refresh the snapshots from publisher endpoints. The ridership date is pinned. Station, route and street geometry are fetched at refresh time, so coverage can differ when upstream data changes. NYC Open Data and MTA attribution appear in the product.

@@ -40,7 +40,16 @@ The participant brief sets a five-minute video maximum and four 25-point criteri
 | ZoomInfo data integration | A single verified match proved connectivity, with minimal influence on strategy. | ZIP-verified cohorts and signal-first enrichment. Company and trigger evidence now alter account eligibility, sortable priority, and response assumptions. The same plan can be replayed without trigger prioritization. | Live app OAuth and authorized public display remain open. The validated cohort is small and concentrated. |
 | Creativity and originality | A dark map with instant add/remove interactions felt like a dashboard. | Three challenges, events lenses, pitched data columns, player-chosen campaign waves and seeded replay. The $8K challenge turns borrowed audience into a decision. | More strategic tension could come from competing event calendars, calendars with real dates and team capacity. |
 | Real-world usefulness | Fixed rates and a preset pairing had weak decision support. | Custom ICPs, campaign maturity, overlap, audience capacity, goal probability, and exportable playbooks with owners and evidence. | Real venue quotes, event audience evidence, and CRM outcome calibration are still needed to approve spend. |
-| Execution and demo | One scenario and a single comparison provided little to discover. | A complete inspect → schedule → replay → compare → export loop works on desktop and mobile. All basemap data ships with the application. | Public hosting and video remain ahead. A public demo needs a rights-cleared way to show the live ZoomInfo effect. |
+| Execution and demo | One scenario and a single comparison provided little to discover. | A complete inspect → schedule → replay → compare → export loop works on desktop and mobile. All basemap data ships with the application. | The public app is hosted. The recorded walkthrough still needs a rights-cleared example of the live ZoomInfo effect. |
+
+### Strategist milestone
+
+| Criterion | Improvement that affects judging | Remaining evidence gap |
+| --- | --- | --- |
+| ZoomInfo data integration | Verified cohort attributes, trigger recency and known parent relationships now shape search, prioritization, and the opportunity model. | A larger rights-cleared cohort and a standalone OAuth test would make this stronger. |
+| Creativity and originality | The user can compete against a reproducible search and send a locked-fixture benchmark to someone else. Events and campaign timing are visible during replay. | Expansion to more districts needs both meaningful geographic differences and a stronger commercial cohort. |
+| Real-world usefulness | Three objectives expose the cost of resilience, while leave-one-out and retiming explain which moves justify spend. Playbooks include decision checkpoints and modeled downside. | Validate response rates with observed CRM outcomes and event attendance before using the model to approve spend. |
+| Execution and demo | The optimizer runs off the main browser thread. The existing public deployment serves the app and the private replay uses the same view. | Record a concise demo with one optimizer comparison, one campaign explanation and a rights-cleared private evidence example. |
 
 ## Interface research
 

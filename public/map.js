@@ -212,6 +212,14 @@ export function makeMap(data, pixelCanvas, markers, onSelect) {
       button.style.left = `${x}px`;
       button.style.top = `${markerY}px`;
       button.dataset.live = String(live.length);
+      if (cursor > 0 && moves.some(move => move.day === cursor) && button.dataset.lastPulse !== String(cursor)) {
+        button.dataset.lastPulse = String(cursor);
+        button.classList.remove('campaign-pulse');
+        requestAnimationFrame(() => button.classList.add('campaign-pulse'));
+      } else if (cursor === 0) {
+        delete button.dataset.lastPulse;
+        button.classList.remove('campaign-pulse');
+      }
       button.classList.toggle('marker-left', flip ? dx > 0 : dx < 0);
       button.style.setProperty('--dx', `${tuck ? dx + 4 - leftEdge : flip ? -dx : dx}px`);
       button.style.setProperty('--dy', `${flip && dx < 0 && dy > 0 ? -dy : dy}px`);

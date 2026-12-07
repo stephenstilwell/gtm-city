@@ -14,6 +14,8 @@ npm run dev
 
 Open http://127.0.0.1:4173. Use the challenge selector to switch between **The $25K launch**, **The $8K subway bet** and **The finance wedge**. Select a wave to schedule a campaign. Finish with **Replay launch**, **Compare strategies**, or **Playbook** to download the operating plan. Plans and target profiles are saved per challenge in the current browser.
 
+Open **Strategist** to search affordable launch sequences, hold back capital, and compare candidate plans under three stress cases. Inspect the effect of removing a move or launching it on a different day, then load a candidate onto the map. Add a planning assumption through **Add custom event** in the timeline or share a public-fixture challenge from **Playbook**.
+
 Try the $8K challenge first. Open the Events lens, select the Midtown event, and compare a one-station takeover with a partner pop-up and later account sprint. Change channel effectiveness or move the follow-up earlier to see how the decision shifts.
 
 ```sh
@@ -25,7 +27,7 @@ On Windows, use `npm.cmd` if PowerShell blocks the npm script shim. The browser 
 
 ## Deployment and data
 
-Serve `public/` as the static site root. There is no build step or public API. The hosted demo uses the included NYC and MTA snapshot and explicitly fictional account cohorts, signals and event names. The application describes the provenance and model in **Data & model**.
+The [public demo](https://stephenstilwell.github.io/gtm-city/) deploys `public/` as its site root through GitHub Pages. It uses the included NYC and MTA geometry and explicitly fictional account cohorts and signals. The application describes data and assumptions in **Data & model**.
 
 The private replay supports exact-HQ-ZIP cohorts, user-selected domain assignments, and optional ZoomInfo signal evidence. The [ZoomInfo runbook](docs/zoominfo.md) covers both the authenticated REST path and the verified multi-company MCP import.
 
@@ -33,6 +35,7 @@ The private replay supports exact-HQ-ZIP cohorts, user-selected domain assignmen
 
 - [Product vision and competitive research](docs/product.md)
 - [Architecture and model](docs/architecture.md)
+- [Strategist and challenge links](docs/strategist.md)
 - [Data inventory](docs/data-sources.md)
 - [ZoomInfo integration](docs/zoominfo.md)
 - [Credit usage](docs/credits.md)

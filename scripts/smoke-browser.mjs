@@ -10,9 +10,11 @@ const edge = process.env.BROWSER_PATH ?? (process.platform === 'win32' ?
 const root = fileURLToPath(new URL('..', import.meta.url));
 const local = join(root, '.local');
 const port = Number(process.env.SMOKE_PORT ?? 4174);
-const website = `http://127.0.0.1:${port}`;
+const remote = process.env.SMOKE_URL;
+const website = remote ?? `http://127.0.0.1:${port}/`;
 const privateMode = process.argv.includes('--private');
-const privatePath = '/private/market';
+const siteFile = path => new URL(path, website);
+const privatePath = siteFile('private/market');
 const children = [];
 let socket;
 
@@ -35,10 +37,11 @@ async function until(operation, description) {
 async function run() {
   await mkdir(local, { recursive: true });
   const profile = await mkdtemp(join(local, 'browser-'));
-  start(process.execPath, ['scripts/serve.mjs', ...(privateMode ? ['--private'] : [])], { env: { ...process.env, PORT: String(port) } });
-  await until(async () => (await fetch(website)).ok, 'local preview');
-  if (!privateMode) assert.equal((await fetch(website + privatePath)).status, 404);
-  assert.equal((await fetch(website + '/.local/market.json')).status, 404);
+  if (remote && privateMode) throw new Error('Private smoke checks require the local preview.');
+  if (!remote) start(process.execPath, ['scripts/serve.mjs', ...(privateMode ? ['--private'] : [])], { env: { ...process.env, PORT: String(port) } });
+  await until(async () => (await fetch(website)).ok, 'app preview');
+  if (!privateMode) assert.equal((await fetch(privatePath)).status, 404);
+  assert.equal((await fetch(siteFile('.local/market.json'))).status, 404);
   start(edge, ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-background-networking',
     '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank']);
   const debugPort = await until(async () => (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split(/\r?\n/)[0], 'Edge debugging port');
@@ -87,6 +90,18 @@ async function run() {
   const buildings = await evaluate("fetch('./data/buildings.json').then(response => response.json())");
   assert.ok(buildings.length >= 400);
   await capture('desktop');
+  await until(() => evaluate("!document.querySelector('#strategist-button').disabled"), 'strategist data ready');
+  await click('#strategist-button');
+  await evaluate("document.querySelector('#strategy-form').requestSubmit()");
+  await until(() => evaluate("document.querySelectorAll('.strategy-options button').length > 1"), 'ranked strategy candidates');
+  assert.match(await evaluate("document.querySelector('.strategy-inputs').textContent"), /[4-6],\d\d\d plans evaluated/);
+  assert.equal(await evaluate("document.querySelectorAll('.strategy-stress').length"), 4);
+  await click('[data-strategy-option="1"]');
+  assert.equal(await evaluate("document.querySelector('[data-strategy-option=\"1\"]').getAttribute('aria-pressed')"), 'true');
+  assert.ok(await evaluate("document.querySelectorAll('.strategy-route li').length > 1"));
+  await capture('strategist');
+  await click('[data-strategy-load]');
+  assert.ok(await evaluate("document.querySelectorAll('.campaign').length > 1"));
   await click('[data-layer="transit"]');
   assert.match(await evaluate("document.querySelector('#map-legend').textContent"), /MTA service lines/);
   if (await evaluate("document.querySelector('#pitch-button').getAttribute('aria-pressed')") !== 'true') await click('#pitch-button');
@@ -97,8 +112,9 @@ async function run() {
   await click('[data-map="in"]');
   await click('[data-map="reset"]');
   await click('[data-layer="signals"]');
+  const districtName = await evaluate("document.querySelector('#district-heading').textContent");
   await click('#evidence-button');
-  assert.match(await evaluate("document.querySelector('#dialog-title').textContent"), /Flatiron evidence/);
+  assert.equal(await evaluate("document.querySelector('#dialog-title').textContent"), `${districtName} evidence`);
   assert.ok(await evaluate("document.querySelectorAll('.trigger-list li').length > 0"));
   await click('[data-close]');
   await click('#compare-button');
@@ -136,6 +152,7 @@ async function run() {
   const exported = await evaluate("fetch(window.downloadHref).then(response => response.text())");
   assert.match(exported, /GTM City launch playbook/);
   assert.match(exported, /Smoke profile/);
+  assert.match(exported, /Stress tests/);
   await click('[data-close]');
   await evaluate("const scenario = document.querySelector('#challenge-select'); scenario.value = 'ship'; scenario.dispatchEvent(new Event('change', { bubbles: true }))");
   assert.match(await evaluate("document.querySelector('#mission-copy').textContent"), /\$8,000/);
@@ -148,15 +165,36 @@ async function run() {
   await capture('subway-challenge');
   await evaluate("const resetScenario = document.querySelector('#challenge-select'); resetScenario.value = 'launch'; resetScenario.dispatchEvent(new Event('change', { bubbles: true }))");
   assert.match(await evaluate("document.querySelector('#move-count').textContent"), /3 MOVES/);
+  await click('#calendar-button');
+  await evaluate("document.querySelector('#calendar-form [name=name]').value = 'Smoke Summit'; document.querySelector('#calendar-form').requestSubmit()");
+  assert.match(await evaluate("document.querySelector('#timeline-events').textContent"), /Smoke Summit/);
+  await click('#brief-button');
+  await click('[data-share-challenge]');
+  const share = await evaluate("document.querySelector('#share-url').value");
+  assert.match(share, /#challenge=/);
+  await cdp('Page.navigate', { url: share });
+  await until(() => evaluate("!document.querySelector('#shared-note').hidden"), 'shared challenge view');
+  assert.match(await evaluate("document.querySelector('#move-count').textContent"), /0 MOVES/);
+  assert.match(await evaluate("document.querySelector('#timeline-events').textContent"), /Custom event/);
+  assert.equal(await evaluate("document.querySelector('#assumptions-button').disabled"), true);
+  await click('#compare-button');
+  assert.match(await evaluate("document.querySelector('#dialog').textContent"), /Shared challenger plan/);
+  await click('[data-close]');
+  await click('#leave-challenge');
+  assert.match(await evaluate("document.querySelector('#move-count').textContent"), /3 MOVES/);
+  assert.equal(await evaluate("document.querySelector('#assumptions-button').disabled"), false);
 
   if (privateMode) {
-    const blocked = await fetch(website + privatePath, { headers: { 'Sec-Fetch-Site': 'cross-site' } });
+    const blocked = await fetch(privatePath, { headers: { 'Sec-Fetch-Site': 'cross-site' } });
     assert.equal(blocked.status, 404);
-    await cdp('Page.navigate', { url: website + '/?private' });
+    await cdp('Page.navigate', { url: siteFile('?private').href });
     await until(() => evaluate("document.querySelector('#source-badge').textContent === 'PRIVATE ZOOMINFO'"), 'private ZoomInfo cohort');
     const cohort = await evaluate("fetch('/private/market').then(response => response.json())");
     assert.equal(cohort.source, 'zoominfo');
     assert.ok(Object.values(cohort.districts).some(district => district.count));
+    await click('#brief-button');
+    assert.equal(await evaluate("Boolean(document.querySelector('[data-share-challenge]'))"), false);
+    await click('[data-close]');
     const withSignals = Object.entries(cohort.districts).find(([, district]) => district.signaled)?.[0];
     if (withSignals) {
       await click('#icp-button');
@@ -170,6 +208,14 @@ async function run() {
       const forecasts = await evaluate("[...document.querySelectorAll('.comparison-top span')].map(span => span.textContent)");
       assert.notEqual(forecasts[0], forecasts.at(-1));
       await capture('private-comparison');
+      await click('[data-close]');
+      await until(() => evaluate("!document.querySelector('#strategist-button').disabled"), 'private strategist ready');
+      await click('#strategist-button');
+      await evaluate("document.querySelector('#strategy-form').requestSubmit()");
+      await until(() => evaluate("Boolean(document.querySelector('.strategy-options button'))"), 'private strategy candidates');
+      assert.match(await evaluate("document.querySelector('.strategy-inputs').textContent"), /Private ZoomInfo cohort/);
+      assert.match(await evaluate("document.querySelector('.strategy-columns').textContent"), /Signals lose relevance/);
+      await capture('strategist-private');
       await click('[data-close]');
     }
     await click('#sources-button');
@@ -186,8 +232,14 @@ async function run() {
     return bounds.left >= map.left && bounds.right <= map.right;
   })`), 'map labels fitting the mobile layout');
   await capture('mobile');
+  await click('#strategist-button');
+  await evaluate("document.querySelector('#strategy-form').requestSubmit()");
+  await until(() => evaluate("Boolean(document.querySelector('.strategy-options button'))"), 'mobile strategy comparison');
+  assert.ok(await evaluate("document.querySelector('[data-strategy-load]').getBoundingClientRect().bottom <= innerHeight"));
+  await capture('strategist-mobile');
+  await click('[data-close]');
   assert.deepEqual(errors, []);
-  console.log('Browser smoke passed. Desktop, columns, comparison, subway challenge, and mobile screenshots saved to .local/.');
+  console.log('Browser smoke passed. Screenshots include the optimizer, 3D map, replay, and mobile results.');
 }
 
 try {

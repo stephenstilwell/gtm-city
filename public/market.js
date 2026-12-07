@@ -79,11 +79,27 @@ function allowed(value, choices) {
 
 export function validateIcp(input = {}) {
   return {
-    name: typeof input.name === 'string' ? input.name.trim().slice(0, 60) : '',
-    sector: allowed(input.sector, sectors),
-    size: allowed(input.size, sizeBands),
-    trigger: allowed(input.trigger, triggers),
-    strict: input.strict === true || input.strict === 'on',
+    name: typeof input?.name === 'string' ? input.name.trim().slice(0, 60) : '',
+    sector: allowed(input?.sector, sectors),
+    size: allowed(input?.size, sizeBands),
+    trigger: allowed(input?.trigger, triggers),
+    strict: input?.strict === true || input?.strict === 'on',
+  };
+}
+
+export function validateCustomEvent(input, challenge) {
+  if (!input || !districts.some(district => district.id === input.district) ||
+      !Object.hasOwn(sectors, input.sector)) return null;
+  const start = Number(input.start);
+  const end = Number(input.end);
+  const guests = Number(input.guests);
+  if (![start, end, guests].every(Number.isInteger) ||
+      start < 1 || start > end || end > challenge.days || guests < 0 || guests > 60) return null;
+  return {
+    id: `custom/${input.district}/${input.sector}/${start}/${end}/${guests}`,
+    name: typeof input.name === 'string' && input.name.trim() ? input.name.trim().slice(0, 64) : 'Custom event',
+    district: input.district, sector: input.sector, sectors: [input.sector], start, end, guests,
+    guestRate: guests / 100, custom: true,
   };
 }
 
