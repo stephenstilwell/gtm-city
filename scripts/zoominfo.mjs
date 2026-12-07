@@ -73,6 +73,11 @@ function profileOf(attributes) {
   return { sector, size };
 }
 
+function parentOf(attributes) {
+  const value = String(attributes?.ultimateParentId || attributes?.parentId || '');
+  return /^-?[1-9]\d*$/.test(value) ? value : null;
+}
+
 function collectEvidence(signalResults, scoopRecords, now) {
   const evidenceById = new Map();
   function append(id, kind, date) {
@@ -117,6 +122,24 @@ export function buildSnapshot(assignments, records, signalResults = [], now = ne
     id, district: districtByZip.get(String(attrs.zipCode ?? '').match(/^(\d{5})(?:-\d{4})?$/)?.[1]),
   }));
   const aliases = new Map();
+  const parents = new Map([...detailsById].flatMap(([id, attrs]) => {
+    const parent = parentOf(attrs);
+    return parent && parent !== id ? [[id, parent]] : [];
+  }));
+  const referencedParents = new Set(parents.values());
+  const groupAliases = new Map();
+  function groupFor(id) {
+    if (!parents.has(id) && !referencedParents.has(id)) return null;
+    const visited = new Set();
+    let root = id;
+    while (parents.has(root) && !visited.has(root)) {
+      visited.add(root);
+      root = parents.get(root);
+    }
+    if (visited.has(root)) root = [...visited].sort()[0];
+    if (!groupAliases.has(root)) groupAliases.set(root, `group-${groupAliases.size + 1}`);
+    return groupAliases.get(root);
+  }
   const seen = new Set();
   let missing = 0;
   const byDistrict = Object.fromEntries(districts.map(district => [district.id, { count: 0, signaled: 0, accounts: [] }]));
@@ -131,7 +154,8 @@ export function buildSnapshot(assignments, records, signalResults = [], now = ne
     const evidence = [...(evidenceById.get(id) ?? [])]
       .map(([kind, age]) => ({ kind, age })).sort((a, b) => a.age - b.age || a.kind.localeCompare(b.kind));
     const bucket = byDistrict[district];
-    bucket.accounts.push({ id: aliases.get(id), ...profileOf(detailsById.get(id)), evidence });
+    const group = groupFor(id);
+    bucket.accounts.push({ id: aliases.get(id), ...profileOf(detailsById.get(id)), evidence, ...(group ? { group } : {}) });
     bucket.count++;
     if (evidence.length) bucket.signaled++;
   }

@@ -16,6 +16,9 @@ Participant-provided opening limits are **2,500 data credits** and **5,000 AI cr
 | 2026-12-07 | ZoomInfo MCP | Search Scoops, NYC software and IT services | 18 returned records, no documented data credit charge. |
 | 2026-12-07 | ZoomInfo MCP | Enrich eight Scoop-first companies for HQ ZIP proof | Eight returned companies. At most eight company data credits. Five candidates fell outside the six supported ZIPs. |
 | 2026-12-07 | Local | Replay 27 unique company matches across the six district anchors | Five matched companies have a recognized recent trigger. No additional provider requests. |
+| 2026-12-07 | ZoomInfo MCP | Bounded intent-topic and technographic/funding lookups | No data credits. Intent lookups returned zero matches. One product lookup required a vendor/category and was followed by a successful vendor and funding taxonomy lookup. |
+| 2026-12-07 | ZoomInfo MCP | Refresh four previously captured companies with parent and firmographic fields | Four companies returned, one with a populated parent reference. Up to four data credits depending on management history. No AI-credit tools invoked. |
+| 2026-12-07 | Local and public app | Strategy search, playbook preparation, and challenge sharing | Zero ZoomInfo or AI requests. |
 
 Search before enriching. Run narrow account-level checks. The REST command makes one OAuth exchange and up to 30 company search requests, with no paid enrichment and no automatic retry. The public app makes zero ZoomInfo or AI calls.
 

@@ -12,6 +12,8 @@ GTM City consumes ZoomInfo company and signal evidence in the private mode. Code
 | Similar companies, audiences and GTM context | Start from a known segment or customer set, build a second cohort, and test whether a launch plan travels to another market. |
 | Engagement data, account research and conversation intelligence | Calibrate outcomes using an authorized tenant’s engagement history in a later iteration. The slice uses no AI-credit tools. |
 
+A follow-up lookup verified that vendor names and funding taxonomy can seed a narrower provider-side cohort. Product lookups require a vendor or category filter. Three example intent lookups returned no topics for this session, so those keywords were kept out of live intent claims. A bounded enrichment of four previously captured companies supplied a nonzero parent reference on one of them. Where populated, `ultimateParentId` or `parentId` is converted to a local group alias. Cross-subsidiary campaigns can still address both companies, while the replay and optimizer count one possible opportunity for a known group. [ZoomInfo MCP capabilities](https://docs.gtm.ai/docs/available-mcp-tools), [ZoomInfo Search Intent](https://docs.gtm.ai/reference/searchinterface_searchintent).
+
 A non-redeemed ZIP preview returned limited location fields. The geographic workflow checks the returned HQ ZIP explicitly before assigning a district. It treats each ZIP as a planning anchor and the results as a bounded sample. Neighborhood-level coverage needs verified office addresses and a separate sampling design.
 
 ## Reproduce the geographic replay

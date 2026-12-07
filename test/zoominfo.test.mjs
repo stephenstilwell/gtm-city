@@ -59,3 +59,17 @@ test('reports entitlement errors without including the remote response body', as
     return true;
   });
 });
+
+test('private snapshots use a common alias for children and their matched parent', () => {
+  const data = [
+    { id: '19553202', attributes: { zipCode: '10036' } },
+    { id: '59819368', attributes: { zipCode: '10001', ultimateParentId: 19553202 } },
+    { id: '32877123', attributes: { zipCode: '10010', parentId: 19553202 } },
+  ];
+  const snapshot = buildSnapshot(null, data);
+  const group = snapshot.districts.midtown.accounts[0].group;
+  assert.match(group, /^group-\d+$/);
+  assert.equal(snapshot.districts.hudson.accounts[0].group, group);
+  assert.equal(snapshot.districts.flatiron.accounts[0].group, group);
+  assert.doesNotMatch(JSON.stringify(snapshot), /19553202|59819368|32877123/);
+});
