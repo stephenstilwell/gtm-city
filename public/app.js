@@ -8,6 +8,9 @@ import { challengeFromHash, challengeLink } from './sharing.js';
 import { calibrateOutcomes, cohortRequest, dateForDay, evidenceLab, launchChallenge, marketAtLaunch, parseCohort, parseOutcomes, validLaunch } from './planning.js';
 import { guestView, importSetup, labView, launchSetup, outcomesView } from './planning-view.js';
 import { debriefView, dinnerAtConflict, dinnerBeforeConflict, openingView, stopView } from './field-guide.js';
+import { cityLeads, cityMarket, cityState, compareCityMoves, makeLivingMarket, nextIntelligenceDay, offers, pointBudget,
+  qualifyLead, researchRequest } from './intelligence.js';
+import { intelligenceDecision, intelligenceDesk } from './intelligence-view.js';
 
 const icons = {
   map: '<path d="m3 6 5-2 5 2 5-2v13l-5 2-5-2-5 2zm5-2v13m5-11v13"/>',
@@ -27,6 +30,7 @@ const icon = name => `<svg viewBox="0 0 21 21" width="18" height="18" aria-hidde
 const get = id => document.getElementById(id);
 const demo = makeFixture();
 const tableDemo = makeFixture({ related: true });
+const livingDemo = makeLivingMarket();
 const emptyMarket = { source: 'empty', districts: {} };
 const storage = 'gtm-city.plan.v2';
 const introStorage = 'gtm-city.intro.v1';
@@ -71,9 +75,16 @@ let founderCohort;
 let founderSource = 'crm';
 let observed = [];
 let mapReady = false;
-let intro = !sharedChallenge && !query.has('private') && (query.has('tour') || (!saved && !introSeen));
+let intro = !sharedChallenge && !query.has('private') && !query.has('living') && (query.has('tour') || (!saved && !introSeen));
 let guideStop;
 let guideReturn;
+let publicIntelligence = plans.living?.intelligence;
+let privateIntelligence;
+let privateCityPlan;
+let intelligence;
+let intelDistrict = 'flatiron';
+let intelLead;
+let intelComparison;
 
 document.querySelectorAll('[data-icon]').forEach(element => { element.innerHTML = icon(element.dataset.icon); });
 const layers = { accounts: 'Account fit', signals: 'Signals', events: 'Events', transit: 'Transit' };
@@ -89,7 +100,8 @@ function selectChallenge(id) {
   stopReplay();
   if (sharedChallenge && sharedChallenge.challengeId !== id) closeSharedChallenge();
   challengeId = id;
-  const plan = guideStop ? undefined : sharedChallenge ?? plans[id];
+  const savedPlan = id === 'living' && rawMarket === privateMarket ? privateCityPlan : plans[id];
+  const plan = guideStop ? undefined : sharedChallenge ?? savedPlan;
   launchBrief = id === 'founder' ? validLaunch(plan?.launch) : null;
   challenge = id === 'founder' ? launchChallenge(launchBrief) : challenges[id];
   customEvent = validateCustomEvent(plan?.custom, challenge);
@@ -98,6 +110,7 @@ function selectChallenge(id) {
   profile = validateIcp(plan?.profile ?? launchBrief?.profile ?? challenge.icp);
   moves = sharedChallenge ? [] : validMoves(plan?.moves ?? (guideStop === 'table' ? dinnerAtConflict : challenge.initial), assumptions.budget, challenge);
   selected = challenge.focus;
+  if (id === 'living') { intelDistrict = selected; intelLead = undefined; }
   phase = 2;
   cursor = 0;
   seed = Number.isSafeInteger(plan?.seed) ? plan.seed : 17;
@@ -106,12 +119,14 @@ function selectChallenge(id) {
 }
 
 function setCalendar() {
-  const base = challengeId === 'founder' ? launchChallenge(launchBrief) : challenges[challengeId];
+  let base = challengeId === 'founder' ? launchChallenge(launchBrief) : challenges[challengeId];
+  if (challengeId === 'living' && intelligence) base = { ...base, guestRole: offers[intelligence.state.offer].role };
   challenge = customEvent ? { ...base, events: [...base.events, customEvent] } : base;
 }
 
 function activeMarket() {
   if (guideStop) return guideStop === 'table' ? tableDemo : demo;
+  if (challengeId === 'living') return cityMarket(intelligence.raw, intelligence.leads, intelligence.state);
   if (challengeId === 'founder') return founderSource === 'zoominfo' && privateMarket ? marketAtLaunch(privateMarket, launchBrief?.start) : founderCohort ?? emptyMarket;
   return challengeId === 'table' && rawMarket === demo ? tableDemo : rawMarket;
 }
@@ -180,6 +195,7 @@ function guideAction(action) {
   else if (action === 'exit' || action === 'dismiss') leaveGuide();
   else if (action === 'compare') showCompare();
   else if (action === 'playbook') showBrief();
+  else if (action === 'city') { dialog.close(); leaveGuide('living'); }
   else if (action === 'evidence') showLab();
   else if (action === 'debrief') showDebrief();
   else if (action === 'run') {
@@ -197,8 +213,15 @@ function guideAction(action) {
 
 function renderPlanningRail() {
   const rail = get('planning-rail');
-  rail.hidden = !['founder', 'table'].includes(challengeId);
+  rail.hidden = !['founder', 'table', 'living'].includes(challengeId);
   if (rail.hidden) return;
+  if (challengeId === 'living') {
+    const { state, raw } = intelligence;
+    rail.innerHTML = `<div><strong>Living City · ${state.points} of ${pointBudget} research points</strong>
+      <small>${raw.source === 'zoominfo' ? 'Authorized snapshot · Dated ZoomInfo coverage' : `Day ${state.day} · Fictional companies and developments`}</small></div>
+      <button class="primary" data-intel="desk">Open intelligence desk</button>`;
+    return;
+  }
   if (challengeId === 'table') {
     rail.innerHTML = `<div><strong>12 buyer seats · 2 hosts</strong><small>${dollars(challenge.costs.dinner)} modeled dinner commitment. Your team can launch two campaigns per wave.</small></div>
       <div class="command-actions"><button class="secondary" data-plan-action="guests">Invitation brief</button><button class="secondary" data-plan-action="lab">Evidence lab</button></div>`;
@@ -218,15 +241,27 @@ function closeSharedChallenge() {
   history.replaceState(null, '', location.pathname + location.search);
 }
 
+function committedMove([, , wave = 1]) {
+  return challengeId === 'living' && phaseStarts(challenge)[wave - 1] < intelligence.state.day;
+}
+
 function setPlan(next, message) {
   stopReplay();
-  moves = validMoves(next, assumptions.budget, challenge);
+  const plan = challengeId === 'living' ? [...moves.filter(committedMove), ...next.filter(move => !committedMove(move))] : next;
+  moves = validMoves(plan, assumptions.budget, challenge);
   render();
   announce(message);
 }
 
 function render() {
-  market = applyIcp(activeMarket(), profile);
+  if (challengeId === 'living') {
+    const raw = rawMarket === demo ? livingDemo : rawMarket;
+    const leads = cityLeads(raw);
+    const state = cityState(raw.source === 'zoominfo' ? privateIntelligence : publicIntelligence, leads);
+    intelligence = { raw, leads, state };
+    setCalendar();
+  }
+  market = applyIcp(activeMarket(), challengeId === 'living' ? { ...profile, strict: false } : profile);
   const result = forecast(moves);
   report = result;
   const district = districts.find(candidate => candidate.id === selected);
@@ -260,7 +295,7 @@ function render() {
     <div id="district-body"></div>`;
   get('district-heading').textContent = district.name;
   get('district-select').value = selected;
-  const signalLabel = profile.trigger ? triggers[profile.trigger] : 'Relevant triggers';
+  const signalLabel = challengeId === 'living' ? 'Investigated signals' : profile.trigger ? triggers[profile.trigger] : 'Relevant triggers';
   const geography = market.geography === 'hq-zip' ? `HQ ZIP ${district.zip} · cohort sample` :
     market.source === 'empty' ? 'Add a cohort to model opportunities' : 'Operator-assigned geography';
   const typeLabel = profile.name || sectors[profile.sector] || (fixture ? district.fit + ' · scenario cohort' : geography);
@@ -276,19 +311,21 @@ function render() {
 
   const focusedPlay = document.activeElement?.dataset.play;
   get('playbook').innerHTML = `<h3>Deploy a campaign <span>Wave ${phase} · day ${phaseStarts(challenge)[phase - 1]}</span></h3><div class="play-list">${channels.map(channel => {
-    const deployed = moves.some(([districtId, channelId]) => districtId === selected && channelId === channel.id);
+    const deployed = moves.find(([districtId, channelId]) => districtId === selected && channelId === channel.id);
     const cost = campaignCost(channel, challenge);
     const affordable = result.remaining >= cost;
     const waveFull = report.campaigns.filter(movement => movement.phase === phase).length >= (challenge.waveCapacity ?? Infinity);
     const needsBrief = challengeId === 'founder' && !launchBrief;
-    const canAdd = affordable && !waveFull && !needsBrief;
+    const closedWave = committedMove([selected, channel.id, phase]);
+    const locked = deployed && committedMove(deployed);
+    const canAdd = affordable && !waveFull && !needsBrief && !closedWave;
     const added = !deployed && canAdd ? forecast([...moves, [selected, channel.id, phase]], { uncertainty: false }) : null;
     const delta = added ? added.pipeline - result.pipeline : 0;
     const completes = phaseStarts(challenge)[phase - 1] + channel.lag;
-    const impact = deployed ? 'In plan' : needsBrief ? 'Create brief' : !affordable ? 'Over budget' : waveFull ? 'Wave full' : completes > challenge.days ? 'After deadline'
+    const impact = locked ? 'Committed' : deployed ? 'In plan' : closedWave ? 'Wave closed' : needsBrief ? 'Create brief' : !affordable ? 'Over budget' : waveFull ? 'Wave full' : completes > challenge.days ? 'After deadline'
       : `${delta < 0 ? '−' : '+'}${rounded(Math.abs(delta))}`;
     const explanation = !deployed && canAdd ? `Response day ${completes}. Modeled pipeline lift: ${dollars(delta)}. ` : '';
-    return `<button class="play" data-play="${channel.id}" aria-pressed="${deployed}" aria-disabled="${!deployed && !canAdd}" title="${explanation}${channel.effect}">
+    return `<button class="play" data-play="${channel.id}" aria-pressed="${Boolean(deployed)}" aria-disabled="${Boolean(locked || (!deployed && !canAdd))}" title="${explanation}${channel.effect}">
       <span class="play-icon" style="--channel:${channel.color}">${icon(channel.icon)}</span>
       <span class="play-name">${channel.name}<small>${dollars(cost)} · up to ${campaignCapacity(channel, challenge)} accounts</small></span>
       <span class="play-impact">${impact}</span>
@@ -297,11 +334,14 @@ function render() {
   if (focusedPlay) document.querySelector(`[data-play="${focusedPlay}"]`)?.focus();
 
   get('move-count').textContent = `${moves.length} ${moves.length === 1 ? 'MOVE' : 'MOVES'}`;
-  get('clear-button').disabled = moves.length === 0;
+  get('clear-button').disabled = !moves.some(move => !committedMove(move));
+  get('clear-button').textContent = challengeId === 'living' && moves.some(committedMove) ? 'Clear future moves' : 'Clear plan';
   get('campaigns').innerHTML = moves.length ? `<div class="campaign-list">${moves.map(([districtId, channelId, wave = 1], index) => {
     const { name, short } = districts.find(item => item.id === districtId);
     const channel = channels.find(item => item.id === channelId);
-    return `<div class="campaign"><span class="play-icon" style="--channel:${channel.color}">${icon(channel.icon)}</span><div><strong>${channel.name}</strong><button class="inline-button" data-select="${districtId}" title="Select ${name}">${short}</button></div><label class="schedule-wave"><span class="sr-only">Wave for ${channel.name} in ${name}</span><select data-schedule="${index}">${phaseStarts(challenge).map((day, i) => `<option value="${i + 1}"${i + 1 === wave ? ' selected' : ''}>Day ${day}</option>`).join('')}</select></label><span>${dollars(campaignCost(channel, challenge))}</span><button class="icon-button remove" data-remove="${index}" aria-label="Remove ${channel.name} in ${name}">${icon('close')}</button></div>`;
+    const locked = committedMove([districtId, channelId, wave]);
+    const schedule = phaseStarts(challenge).map((day, i) => `<option value="${i + 1}"${i + 1 === wave ? ' selected' : ''}${committedMove([districtId, channelId, i + 1]) ? ' disabled' : ''}>Day ${day}</option>`).join('');
+    return `<div class="campaign"><span class="play-icon" style="--channel:${channel.color}">${icon(channel.icon)}</span><div><strong>${channel.name}</strong><button class="inline-button" data-select="${districtId}" title="Select ${name}">${short}</button></div><label class="schedule-wave"><span class="sr-only">Wave for ${channel.name} in ${name}${locked ? ' · committed' : ''}</span><select data-schedule="${index}"${locked ? ' disabled' : ''}>${schedule}</select></label><span>${dollars(campaignCost(channel, challenge))}</span><button class="icon-button remove" data-remove="${index}" aria-label="Remove ${channel.name} in ${name}"${locked ? ' disabled' : ''}>${icon('close')}</button></div>`;
   }).join('')}</div>` : '<p class="empty">Select a district, then deploy a campaign to start building your plan.</p>';
 
   document.querySelectorAll('[data-layer]').forEach(button => button.setAttribute('aria-pressed', String(layer === button.dataset.layer)));
@@ -310,8 +350,12 @@ function render() {
       `<i${layer === 'signals' ? ' class="signal-key"' : ''}></i> ${layer === 'signals' ? 'Relevant buying signals' : 'Target account concentration'} <span>· ${text(sourceNames[market.source])}</span>`;
   renderTimeline();
   if (!sharedChallenge && !guideStop && !intro) {
-    plans[challengeId] = { assumptions, profile, moves, seed, custom: customEvent, ...(launchBrief ? { launch: launchBrief } : {}) };
-    try { localStorage.setItem(storage, JSON.stringify({ active: challengeId, plans })); } catch { /* Browser storage is optional. */ }
+    const plan = { assumptions, profile, moves, seed, custom: customEvent, ...(launchBrief ? { launch: launchBrief } : {}) };
+    if (challengeId === 'living' && market.source === 'zoominfo') privateCityPlan = plan;
+    else {
+      plans[challengeId] = { ...plan, ...(challengeId === 'living' ? { intelligence: intelligence.state } : {}) };
+      try { localStorage.setItem(storage, JSON.stringify({ active: challengeId, plans })); } catch { /* Browser storage is optional. */ }
+    }
   }
 }
 
@@ -386,11 +430,73 @@ function selectDistrict(id) {
 
 const dialog = get('dialog');
 function openDialog(title, body) {
-  dialog.classList.toggle('wide-dialog', ['Strategy desk', 'Evidence lab', 'Launch debrief'].includes(title));
+  dialog.classList.toggle('wide-dialog', ['Strategy desk', 'Evidence lab', 'Launch debrief', 'Intelligence desk', 'Intelligence comparison'].includes(title));
   dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title" tabindex="-1">${title}</h2><button class="icon-button" data-close aria-label="Close dialog">${icon('close')}</button></div>${body}`;
   if (dialog.open) get('dialog-title').focus();
   else dialog.showModal();
   dialog.scrollTop = 0;
+}
+
+function showIntelligence() {
+  openDialog('Intelligence desk', intelligenceDesk({ ...intelligence, profile, district: intelDistrict, selected: intelLead }));
+}
+
+function updateIntelligence(next) {
+  if (intelligence.raw.source === 'zoominfo') privateIntelligence = next;
+  else publicIntelligence = next;
+  render();
+  showIntelligence();
+}
+
+function intelligenceAction(action) {
+  if (challengeId !== 'living') return;
+  const { raw, leads, state } = intelligence;
+  if (action === 'desk') { showIntelligence(); return; }
+  if (action === 'advance') {
+    const next = nextIntelligenceDay(leads, state.day, challenge);
+    if (Number.isFinite(next)) {
+      stopReplay();
+      cursor = next;
+      phase = phaseStarts(challenge).indexOf(next) + 1 || phase;
+      layer = 'signals';
+      updateIntelligence({ ...state, day: next });
+    }
+    return;
+  }
+  if (action === 'reset') {
+    stopReplay();
+    cursor = 0;
+    moves = [];
+    updateIntelligence({ offer: state.offer });
+    return;
+  }
+  if (action === 'compare') {
+    intelComparison = compareCityMoves({ raw, leads, state, profile, moves, assumptions, challenge, stations: stationByDistrict });
+    openDialog('Intelligence comparison', intelligenceDecision(intelComparison));
+    return;
+  }
+  if (action === 'load' && intelComparison?.after) {
+    const [district, , wave] = intelComparison.after.move;
+    selected = district;
+    phase = wave;
+    setPlan([...moves, intelComparison.after.move], 'Campaign scheduled from the intelligence comparison.');
+    dialog.close();
+    return;
+  }
+  const key = get('intel-account')?.value;
+  const lead = leads.find(row => row.key === key);
+  if (!lead || !qualifyLead(lead, profile)) return;
+  if (action === 'request' && raw.source === 'zoominfo') {
+    download(JSON.stringify(researchRequest(lead, state, profile), null, 2), 'gtm-city-research-brief.json', 'application/json');
+    return;
+  }
+  if (action !== 'timing' && action !== 'path') return;
+  const next = cityState({ ...state, reports: [...state.reports, { account: lead.account.id, kind: action, day: state.day }] }, leads);
+  if (next.reports.length > state.reports.length) {
+    intelLead = lead.key;
+    updateIntelligence(next);
+    announce(`${next.points} research points remaining.`);
+  }
 }
 
 function showDebrief() {
@@ -466,7 +572,7 @@ function runStrategist(form) {
         `${number.format(evaluated)} campaign plans evaluated…`;
     });
     worker.postMessage({ challenge, challengeId, assumptions, market, stations: stationByDistrict, current: moves,
-      after: form.checkpoint === 'on' ? cursor : 0, ...strategySettings });
+      after: Math.max(form.checkpoint === 'on' ? cursor : 0, challengeId === 'living' ? intelligence.state.day - 1 : 0), ...strategySettings });
   } catch {
     showError('The strategy search is unavailable in this browser.');
   }
@@ -600,11 +706,12 @@ function showIcp() {
     <form id="icp-form"><div class="input-grid">
       <label>Profile name<input name="name" maxlength="60" value="${text(profile.name)}" placeholder="e.g. Mid-market infrastructure"></label>
       ${options('sector', sectors, 'Sector')}${options('size', sizeBands, 'Employee band')}${options('trigger', triggers, 'Relevant trigger')}
-    </div><label class="check-row"><input name="strict" type="checkbox"${profile.strict ? ' checked' : ''}> Require a relevant recent trigger for account eligibility</label>
+    </div>${challengeId === 'living' ? '' : `<label class="check-row"><input name="strict" type="checkbox"${profile.strict ? ' checked' : ''}> Require a relevant recent trigger for account eligibility</label>`}
     <div class="dialog-actions"><button class="primary" type="submit">Apply profile</button></div></form>`);
 }
 
 function showEvidence() {
+  if (challengeId === 'living') { intelDistrict = selected; intelLead = undefined; showIntelligence(); return; }
   const district = districts.find(item => item.id === selected);
   const cohort = market.districts[selected];
   const summaries = Object.entries(triggers).flatMap(([kind, label]) => {
@@ -627,7 +734,11 @@ function planBrief() {
     signals: forecast(moves, { signalBlind: true, summary: true }).pipeline,
   };
   return buildBrief({ challenge, market, report, stresses, assumptions, stations: stationByDistrict, date: asOf,
-    launch: launchBrief, observed: launchBrief ? observedRates() : [] });
+    launch: launchBrief, observed: launchBrief ? observedRates() : [], intelligence: challengeId === 'living' ? {
+      offer: offers[intelligence.state.offer].name, day: intelligence.state.day, spent: pointBudget - intelligence.state.points,
+      timing: intelligence.state.reports.filter(item => item.kind === 'timing').length,
+      paths: intelligence.state.reports.filter(item => item.kind === 'path').length,
+    } : undefined });
 }
 
 function showBrief() {
@@ -638,7 +749,7 @@ function showBrief() {
       <span>${dateForDay(challenge.start, item.day) || `DAY ${item.day}`} · ${text(item.districtName)} · ${dollars(item.cost)}</span><strong>${item.channel.name}</strong>
       <p>${text(item.evidence)}</p><p><b>${item.channel.owner}</b> · ${item.next}</p><p><b>Measure</b> ${item.channel.metric}</p>
       </article>`).join('') : '<p>Add a campaign to produce a dated playbook.</p>'}</div>
-    <div class="dialog-actions">${market.source === 'fixture' ? '<button class="secondary" data-share-challenge>Share challenge</button>' : ''}
+    <div class="dialog-actions">${market.source === 'fixture' && challengeId !== 'living' ? '<button class="secondary" data-share-challenge>Share challenge</button>' : ''}
       <button class="primary" data-download>Download Markdown</button></div>`);
 }
 
@@ -671,6 +782,8 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   if (button.dataset.guide) { guideAction(button.dataset.guide); return; }
+  if (button.dataset.intel) { intelligenceAction(button.dataset.intel); return; }
+  if (button.dataset.intelLead && challengeId === 'living') { intelLead = button.dataset.intelLead; showIntelligence(); return; }
   if (button.id === 'guide-button') {
     if (guideStop) leaveGuide();
     intro = true;
@@ -731,13 +844,14 @@ document.addEventListener('click', event => {
   if (button.id === 'brief-button') showBrief();
   if ('download' in button.dataset) download(planBrief().md, `gtm-city-${challengeId}-playbook.md`, 'text/markdown;charset=utf-8');
   if (['sources-button', 'footer-sources', 'source-badge'].includes(button.id)) showSources();
-  if (button.id === 'clear-button') setPlan([], 'Campaign plan cleared.');
+  if (button.id === 'clear-button') setPlan([], challengeId === 'living' && moves.some(committedMove) ? 'Future campaigns cleared.' : 'Campaign plan cleared.');
   if ('close' in button.dataset) dialog.close();
   if ('toggleMarket' in button.dataset && !sharedChallenge) {
     if (challengeId === 'founder') founderSource = founderSource === 'zoominfo' ? 'crm' : 'zoominfo';
     else rawMarket = rawMarket === demo ? privateMarket : demo;
     dialog.close();
-    render();
+    if (challengeId === 'living') selectChallenge(challengeId);
+    else render();
   }
   if (button.dataset.layer) { layer = button.dataset.layer; render(); }
   if (button.dataset.map) {
@@ -787,6 +901,16 @@ document.addEventListener('click', event => {
   }
 });
 document.addEventListener('change', async event => {
+  if (challengeId === 'living' && event.target.id.startsWith('intel-')) {
+    if (event.target.id === 'intel-offer') updateIntelligence({ ...intelligence.state, offer: event.target.value });
+    else {
+      if (event.target.id === 'intel-district') { intelDistrict = event.target.value; intelLead = undefined; }
+      if (event.target.id === 'intel-account') intelLead = event.target.value;
+      showIntelligence();
+    }
+    get(event.target.id)?.focus({ preventScroll: true });
+    return;
+  }
   if (event.target.id === 'planning-file') {
     const form = event.target.form;
     const file = event.target.files[0];
@@ -808,7 +932,7 @@ document.addEventListener('change', async event => {
   if (event.target.dataset.schedule != null) {
     const index = Number(event.target.dataset.schedule);
     const next = moves.map((move, position) => position === index ? [move[0], move[1], Number(event.target.value)] : move);
-    if (validMoves(next, assumptions.budget, challenge).length === moves.length) setPlan(next, 'Campaign timing updated.');
+    if (!committedMove(moves[index]) && !committedMove(next[index]) && validMoves(next, assumptions.budget, challenge).length === moves.length) setPlan(next, 'Campaign timing updated.');
     else { render(); announce('That wave is full. Choose another wave or remove a campaign.'); }
     document.querySelector(`[data-schedule="${index}"]`)?.focus();
   }
@@ -892,7 +1016,7 @@ document.addEventListener('submit', event => {
   announce('Planning inputs updated.');
 });
 
-selectChallenge(sharedChallenge?.challengeId ?? (saved?.active && Object.hasOwn(challenges, saved.active) ? saved.active : 'launch'));
+selectChallenge(sharedChallenge?.challengeId ?? (query.has('living') ? 'living' : saved?.active && Object.hasOwn(challenges, saved.active) ? saved.active : 'launch'));
 window.addEventListener('hashchange', () => {
   const incoming = challengeFromHash(location.hash);
   if (incoming || sharedChallenge) {
@@ -927,7 +1051,8 @@ if (!guideStop && query.has('private') && ['127.0.0.1', 'localhost', '[::1]'].in
     if (privateMarket && !sharedChallenge && !guideStop) {
       if (challengeId === 'founder') founderSource = 'zoominfo';
       else rawMarket = privateMarket;
-      render();
+      if (challengeId === 'living') selectChallenge(challengeId);
+      else render();
     }
   }).catch(() => {});
 }

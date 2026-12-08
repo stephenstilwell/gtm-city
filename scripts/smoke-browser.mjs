@@ -123,7 +123,7 @@ async function run() {
   assert.equal(await evaluate("document.querySelector('#challenge-select').value"), 'launch');
   assert.equal(await evaluate("Boolean(JSON.parse(localStorage.getItem('gtm-city.plan.v2')).plans.ship)"), false);
   await evaluate('window.scrollTo(0, 0)');
-  await until(() => evaluate("document.querySelectorAll('.market-marker').length === 8 && document.querySelector('.moment small').textContent.includes('estimated entries')"), 'street map and eight MTA anchors');
+  await until(() => evaluate("document.querySelectorAll('.market-marker').length === 9 && document.querySelector('.moment small').textContent.includes('estimated entries')"), 'street map and nine MTA anchors');
   const buildings = await evaluate("fetch('./data/buildings.json').then(response => response.json())");
   assert.ok(buildings.length >= 400);
   await capture('desktop');
@@ -276,6 +276,30 @@ async function run() {
   assert.match(founderExport, /Observed CRM input.*8 qualified of 60 reached/s);
   assert.doesNotMatch(founderExport, /A101|A102|A103/);
   await click('[data-close]');
+
+  await choose('#challenge-select', 'living');
+  await click('[data-intel="desk"]');
+  assert.match(await evaluate("document.querySelector('.intel-period').textContent"), /Fictional business developments/);
+  await click('[data-intel="compare"]');
+  assert.equal(await evaluate("document.querySelector('.intel-verdict h3').textContent"), 'More evidence needed');
+  await click('[data-intel="desk"]');
+  await choose('#intel-offer', 'rollout');
+  await choose('#intel-district', 'midtown');
+  await click('[data-intel="timing"]');
+  assert.match(await evaluate("document.querySelector('.intel-budget strong').textContent"), /^4/);
+  assert.match(await evaluate("document.querySelector('.intel-result').textContent"), /Partnership.*Next check/s);
+  await capture('living-city-desk');
+  await click('[data-intel="compare"]');
+  assert.equal(await evaluate("document.querySelector('.intel-verdict h3').textContent"), 'Intelligence changed the move');
+  await capture('living-city-decision');
+  await click('[data-intel="load"]');
+  assert.match(await evaluate("document.querySelector('#move-count').textContent"), /1 MOVE/);
+  await click('[data-intel="desk"]');
+  await click('[data-intel="advance"]');
+  assert.match(await evaluate("document.querySelector('.intel-period').textContent"), /Intelligence day 8/);
+  await click('[data-close]');
+  assert.equal(await evaluate(`document.querySelector('[data-remove="0"]').disabled`), true);
+  assert.equal(await evaluate(`document.querySelector('[data-schedule="0"]').disabled`), true);
   await choose('#challenge-select', 'launch');
 
   if (privateMode) {
@@ -323,6 +347,22 @@ async function run() {
     await click('[data-plan-action="lab"]');
     assert.match(await evaluate("document.querySelector('#dialog .dialog-intro').textContent"), /Private ZoomInfo · Modeled qualified pipeline/);
     await click('[data-close]');
+    await cdp('Page.navigate', { url: siteFile('?private&living=1').href });
+    await until(() => evaluate("document.querySelector('#source-badge').textContent === 'PRIVATE ZOOMINFO'"), 'private Living City');
+    await click('[data-intel="desk"]');
+    assert.match(await evaluate("document.querySelector('.intel-period').textContent"), /Authorized ZoomInfo capture/);
+    assert.match(await evaluate("document.querySelector('.intel-budget strong').textContent"), /^6/);
+    await click('[data-intel="timing"]');
+    await evaluate("window.downloadHref = null; HTMLAnchorElement.prototype.click = function() { window.downloadHref = this.href; };");
+    await click('[data-intel="request"]');
+    const brief = await evaluate("fetch(window.downloadHref).then(response => response.json())");
+    assert.match(brief.accountAlias, /^private-/);
+    assert.equal(brief.limit.accountResearchCalls, 1);
+    assert.doesNotMatch(JSON.stringify(brief), /zoominfoCompanyId|contactName|email/);
+    await click('[data-close]');
+    await click('#sources-button');
+    await click('[data-toggle-market]');
+    assert.match(await evaluate("document.querySelector('#planning-rail').textContent"), /4 of 6 research points/);
     await choose('#challenge-select', 'launch');
   }
 
@@ -353,6 +393,12 @@ async function run() {
   assert.ok(await evaluate("document.querySelector('#dialog').scrollWidth <= document.querySelector('#dialog').clientWidth + 2"));
   await capture('launch-mobile');
   await click('[data-close]');
+  await choose('#challenge-select', 'living');
+  await click('[data-intel="desk"]');
+  assert.ok(await evaluate("document.querySelector('#dialog').scrollWidth <= document.querySelector('#dialog').clientWidth + 2"));
+  await capture('living-city-mobile');
+  await click('[data-close]');
+  await choose('#challenge-select', 'founder');
   await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await cdp('Page.navigate', { url: siteFile('?tour=1').href });
   await until(() => evaluate("Boolean(document.querySelector('[data-guide=start]'))"), 'returning visitor tour deep link');
@@ -366,7 +412,7 @@ async function run() {
   await click('[data-guide="exit"]');
   assert.equal(await evaluate("document.querySelector('#challenge-select').value"), 'founder');
   assert.deepEqual(errors, []);
-  console.log('Browser smoke passed for the field guide, debrief, map, optimizer, founder planning, exports, and mobile.');
+  console.log('Browser smoke passed for Living City, the field guide, map, optimizer, founder planning, exports, and mobile.');
 }
 
 try {

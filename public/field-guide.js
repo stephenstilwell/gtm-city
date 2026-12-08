@@ -72,6 +72,8 @@ export function debriefView({ report, horizon, target, alternate, guideStop }) {
     <p class="dialog-note">Expected pipeline is an average across possible outcomes under the current assumptions. The replay samples one of those outcomes.</p>
     <div class="dialog-actions">
       <button class="secondary" data-guide="compare">Compare strategies</button>
-      ${guideStop === 'ship' ? '<button class="primary" data-guide="table">Next stop · Founder’s Table</button>' : '<button class="primary" data-guide="playbook">Open playbook</button>'}
+      ${guideStop === 'ship' ? '<button class="primary" data-guide="table">Next stop · Founder’s Table</button>' :
+        guideStop === 'table' ? '<button class="secondary" data-guide="playbook">Open playbook</button><button class="primary" data-guide="city">Explore the Living City</button>' :
+          '<button class="primary" data-guide="playbook">Open playbook</button>'}
     </div>`;
 }

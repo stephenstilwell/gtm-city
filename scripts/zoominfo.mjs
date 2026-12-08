@@ -10,7 +10,13 @@ const districtByZip = new Map(districts.map(district => [district.zip, district.
 const scoopKinds = new Map([
   ['facilities relocation / expansion', 'expansion'], ['executive move', 'leadership'],
   ['management move', 'leadership'], ['partnership', 'partnership'], ['product launch', 'launch'],
+  ['funding', 'funding'], ['mergers & acquisitions (m&a)', 'acquisition'], ['divestiture', 'acquisition'],
+  ['project', 'project'], ['hiring plans', 'hiring'], ['open position', 'hiring'], ['layoffs', 'contraction'],
 ]);
+const newsKinds = new Map([
+  ['FUNDING', 'funding'], ['MERGER_OR_ACQUISITION', 'acquisition'], ['PRODUCT', 'launch'],
+]);
+const technologyFamilies = new Set(['warehouse', 'crm', 'security', 'cloud']);
 
 export function domainOf(value) {
   try {
@@ -85,8 +91,10 @@ function profileOf(attributes) {
   const code = String(Array.isArray(primary) ? primary[0]?.id ?? '' : primary ?? '').toLowerCase();
   const count = Number(attributes.employeeCount);
   const sector = code.startsWith('financ') || code.startsWith('software.finance') || code.includes('fintech') ? 'finance'
-    : code.startsWith('software') || code.startsWith('bizservice.techconsulting') ? 'software'
-      : code.startsWith('bizservice') ? 'enterprise' : 'other';
+    : code.startsWith('healthservices') || code.startsWith('software.health') ? 'health'
+      : code.startsWith('retail') ? 'retail'
+        : code.startsWith('software') || code.startsWith('bizservice.techconsulting') ? 'software'
+          : code.startsWith('bizservice') ? 'enterprise' : 'other';
   const size = count > 0 ? (count < 100 ? 'small' : count < 500 ? 'mid' : 'large') : 'unknown';
   return { sector, size };
 }
@@ -96,31 +104,55 @@ function parentOf(attributes) {
   return /^-?[1-9]\d*$/.test(value) ? value : null;
 }
 
-function collectEvidence(signalResults, scoopRecords, now) {
+function collectEvidence(signalResults, scoopRecords, detailsById, now) {
   const evidenceById = new Map();
-  function append(id, kind, date) {
-    if (!/^-?\d+$/.test(String(id))) return;
-    const age = Math.floor((now.getTime() - Date.parse(date)) / 86400000);
+  function append(id, kind, value, source) {
+    id = String(id);
+    if (!detailsById.has(id)) return;
+    const stamp = Date.parse(value);
+    const age = Math.floor((now.getTime() - stamp) / 86400000);
     if (!kind || !Number.isInteger(age) || age < 0 || age > 90) return;
-    if (!evidenceById.has(String(id))) evidenceById.set(String(id), new Map());
-    const kinds = evidenceById.get(String(id));
-    if (!kinds.has(kind) || age < kinds.get(kind)) kinds.set(kind, age);
+    const date = new Date(stamp).toISOString().slice(0, 10);
+    if (!evidenceById.has(id)) evidenceById.set(id, new Map());
+    const developments = evidenceById.get(id);
+    const key = `${kind}/${date}`;
+    if (!developments.has(key)) developments.set(key, { kind, date, age, sources: new Set() });
+    developments.get(key).sources.add(source);
   }
   function scoops(id, types, date) {
-    for (const type of types ?? []) append(id, scoopKinds.get(String(type.type ?? type).toLowerCase()), date);
+    for (const type of types ?? []) append(id, scoopKinds.get(String(type.type ?? type).toLowerCase()), date, 'scoop');
   }
   for (const record of signalResults) {
     if (record.status !== 'success' || !Array.isArray(record.signals)) continue;
     const id = record.company?.zoominfoCompanyId;
     for (const signal of record.signals) {
-      if (signal.signalType === 'intent') append(id, 'intent', signal.date);
+      if (signal.signalType === 'intent') append(id, 'intent', signal.date, 'intent');
       if (signal.signalType === 'scoop') scoops(id, signal.details?.types, signal.date);
+      if (signal.signalType === 'news') {
+        for (const category of signal.details?.categories ?? []) {
+          append(id, newsKinds.get(String(category.id ?? category.name ?? category).toUpperCase()), signal.date, 'news');
+        }
+      }
     }
   }
   for (const { attributes } of scoopRecords) {
-    if (attributes) scoops(attributes.company?.id, attributes.types, attributes.publishedDate ?? attributes.originalPublishedDate);
+    if (attributes) scoops(attributes.company?.id, attributes.types, attributes.originalPublishedDate ?? attributes.publishedDate);
   }
+  for (const [id, details] of detailsById) append(id, 'funding', details.recentFundingDate, 'company');
   return evidenceById;
+}
+
+function collectTechnology(captures) {
+  const technology = new Map();
+  for (const capture of captures) {
+    if (!technologyFamilies.has(capture?.family) || !Array.isArray(capture.data)) throw new Error('Technology captures need a supported family and a data array.');
+    for (const { id } of capture.data) {
+      const key = String(id);
+      if (!technology.has(key)) technology.set(key, new Set());
+      technology.get(key).add(capture.family);
+    }
+  }
+  return technology;
 }
 
 export function buildSnapshot(assignments, records, signalResults = [], now = new Date(), scoopRecords = [], options = {}) {
@@ -135,8 +167,9 @@ export function buildSnapshot(assignments, records, signalResults = [], now = ne
     if (!matches.has(domain)) matches.set(domain, new Set());
     matches.get(domain).add(id);
   }
-  const evidenceById = collectEvidence(signalResults, scoopRecords, now);
+  const evidenceById = collectEvidence(signalResults, scoopRecords, detailsById, now);
   const rolesById = collectRoles(options.contactRecords ?? []);
+  const technologyById = collectTechnology(options.technology ?? []);
   const locations = assignments ?? [...detailsById].map(([id, attrs]) => ({
     id, district: districtByZip.get(String(attrs.zipCode ?? '').match(/^(\d{5})(?:-\d{4})?$/)?.[1]),
   }));
@@ -170,21 +203,26 @@ export function buildSnapshot(assignments, records, signalResults = [], now = ne
     if (seen.has(`${district}/${id}`)) continue;
     seen.add(`${district}/${id}`);
     if (!aliases.has(id)) aliases.set(id, `private-${aliases.size + 1}`);
-    const evidence = [...(evidenceById.get(id) ?? [])]
-      .map(([kind, age]) => ({ kind, age })).sort((a, b) => a.age - b.age || a.kind.localeCompare(b.kind));
+    const chronological = [...(evidenceById.get(id)?.values() ?? [])].sort((a, b) => b.date.localeCompare(a.date) || a.kind.localeCompare(b.kind));
+    const latest = new Map();
+    for (const item of chronological) if (!latest.has(item.kind)) latest.set(item.kind, { kind: item.kind, age: item.age });
+    const evidence = [...latest.values()].sort((a, b) => a.age - b.age || a.kind.localeCompare(b.kind));
+    const developments = chronological.slice(0, 16).map(({ kind, date, sources }) => ({ kind, date, sources: [...sources].sort() }));
     const bucket = byDistrict[district];
     const group = groupFor(id);
     const alias = aliases.get(id);
     const roles = [...(rolesById.get(id) ?? [])].sort();
+    const technology = [...(technologyById.get(id) ?? [])].sort();
     const details = detailsById.get(id);
     if (options.guestIndex) options.guestIndex[alias] = { company: details?.name ?? '', domain: domainOf(details?.website) };
-    bucket.accounts.push({ id: alias, ...profileOf(details), evidence, ...(group ? { group } : {}), ...(roles.length ? { roles } : {}) });
+    bucket.accounts.push({ id: alias, ...profileOf(details), evidence, ...(group ? { group } : {}), ...(roles.length ? { roles } : {}),
+      ...(developments.length ? { developments } : {}), ...(technology.length ? { technology } : {}) });
     bucket.count++;
     if (evidence.length) bucket.signaled++;
   }
   if (!aliases.size) throw new Error('No verified cohort assignments matched. Check the saved records and district ZIP list.');
   return {
-    schema: 2, source: 'zoominfo', geography: assignments ? 'operator' : 'hq-zip',
+    schema: 3, source: 'zoominfo', geography: assignments ? 'operator' : 'hq-zip',
     capturedAt: now.toISOString(), missing, unique: aliases.size, districts: byDistrict,
   };
 }
@@ -206,8 +244,9 @@ export function unwrap(payload, key) {
 
 async function main() {
   const { values } = parseArgs({ options: {
-    cohort: { type: 'string' }, mcp: { type: 'string', multiple: true }, signals: { type: 'string' },
-    scoops: { type: 'string' }, hq: { type: 'boolean' }, contacts: { type: 'string', multiple: true },
+    cohort: { type: 'string' }, mcp: { type: 'string', multiple: true }, signals: { type: 'string', multiple: true },
+    scoops: { type: 'string', multiple: true }, hq: { type: 'boolean' }, contacts: { type: 'string', multiple: true },
+    technology: { type: 'string', multiple: true },
     'guest-index': { type: 'boolean' }, 'auth-check': { type: 'string' },
   } });
   const credentials = { id: process.env.ZOOMINFO_CLIENT_ID, secret: process.env.ZOOMINFO_CLIENT_SECRET,
@@ -226,11 +265,12 @@ async function main() {
   const assignments = values.hq ? null : validateCohort(await json(values.cohort));
   const captures = async (paths, key) => (await Promise.all(paths.map(async path => unwrap(await json(path), key)))).flat();
   const records = values.mcp ? await captures(values.mcp, 'company') : await searchDomains(assignments, credentials);
-  const signals = values.signals ? unwrap(await json(values.signals), 'results') : [];
-  const scoops = values.scoops ? unwrap(await json(values.scoops), 'data') : [];
+  const signals = values.signals ? await captures(values.signals, 'results') : [];
+  const scoops = values.scoops ? await captures(values.scoops, 'data') : [];
   const contactRecords = values.contacts ? await captures(values.contacts, 'data') : [];
   const guestIndex = values['guest-index'] ? {} : null;
-  const snapshot = buildSnapshot(assignments, records, signals, new Date(), scoops, { contactRecords, guestIndex });
+  const technology = values.technology ? (await Promise.all(values.technology.map(json))).flat() : [];
+  const snapshot = buildSnapshot(assignments, records, signals, new Date(), scoops, { contactRecords, technology, guestIndex });
   const output = new URL('../.local/', import.meta.url);
   await mkdir(output, { recursive: true });
   const temp = new URL(`market-${process.pid}.json`, output);

@@ -73,6 +73,19 @@ function eventAffinity(account, event, day, channel) {
 
 const eventLift = { subway: 0.65, partner: 0.8, dinner: 0.22, sprint: 0 };
 
+function roleKnown(account, day, role) {
+  return role && account.roles?.includes(role) && (!account.rolesSince || account.rolesSince <= day);
+}
+
+function signalReadiness(account, day, trigger) {
+  const readiness = signal => clamp(1 - (signal.age + day - 1) / 90, 0, 1) * (signal.strength ?? 1);
+  if (account.timedSignals) {
+    return Math.max(0, ...account.timedSignals.filter(item => item.since <= day && (!trigger || trigger === item.kind)).map(readiness));
+  }
+  const signal = Object.hasOwn(account, 'relevant') ? account.relevant : matchedSignal(account);
+  return signal ? readiness(signal) : 0;
+}
+
 export function prepareSimulation(market, stations, challenge, signalBlind = false, prioritize = true) {
   const accounts = new Map(Object.values(market.districts).flatMap(district =>
     district.accounts.map(account => [account.id, account])));
@@ -82,11 +95,10 @@ export function prepareSimulation(market, stations, challenge, signalBlind = fal
   const rank = prioritize ? ((a, b) => b.priority + (b.rankWarmth ?? 0) - a.priority - (a.rankWarmth ?? 0) || a.account.id.localeCompare(b.account.id))
     : ((a, b) => neutralRank.get(a.account.id) - neutralRank.get(b.account.id) || a.account.id.localeCompare(b.account.id));
   const assess = (account, events, day, channel) => {
-    const signal = signalBlind ? null : (Object.hasOwn(account, 'relevant') ? account.relevant : matchedSignal(account));
-    const readiness = signal ? clamp(1 - (signal.age + day - 1) / 90, 0, 1) * (signal.strength ?? 1) : 0;
+    const readiness = signalBlind ? 0 : signalReadiness(account, day, market.icp?.trigger);
     const affinity = Math.max(0, ...events.filter(event => !event.competing).map(event => eventAffinity(account, event, day, channel)));
     const competition = Math.max(0, ...events.filter(event => event.competing).map(event => eventAffinity(account, event, day, channel)));
-    const roleFit = channel === 'dinner' && challenge.guestRole && account.roles?.includes(challenge.guestRole);
+    const roleFit = channel === 'dinner' && roleKnown(account, day, challenge.guestRole);
     return { account, readiness, affinity, competition, priority: readiness + (roleFit ? 0.25 : 0) };
   };
   return {
@@ -101,7 +113,7 @@ export function prepareSimulation(market, stations, challenge, signalBlind = fal
         const local = new Set((market.districts[district]?.accounts ?? []).map(account => account.id));
         const dinnerGate = channel === 'dinner' && challenge.requireGuestRole;
         const candidates = [...local].map(id => accounts.get(id))
-          .filter(account => !dinnerGate || account.roles?.includes(challenge.guestRole))
+          .filter(account => !dinnerGate || roleKnown(account, day, challenge.guestRole))
           .map(account => assess(account, events, day, channel));
         if (channel === 'subway' || channel === 'partner') {
           for (const account of accounts.values()) {
@@ -216,8 +228,8 @@ export function simulate(moves, assumptions, market, stationByDistrict = {}, opt
       }
     }
     Object.assign(campaign, { reached: reached.length, matched, warm, eventMatched, competingMatches, guestCount, event, competingEvent });
-    if (!summary && channel.id === 'dinner') campaign.invitees = reached.map(({ account }) => ({
-      id: account.id, roles: account.roles ?? [], trigger: account.relevant?.kind ?? null,
+    if (!summary && channel.id === 'dinner') campaign.invitees = reached.map(({ account, readiness }) => ({
+      id: account.id, roles: account.rolesSince > day ? [] : account.roles ?? [], trigger: readiness ? account.relevant?.kind ?? null : null,
     }));
   }
   const qualifiedExposure = () => qualified?.size ?? audience.size;

@@ -4,7 +4,7 @@ import { validAssumptions, validMoves } from './model.js';
 const prefix = '#challenge=';
 
 function playable(input) {
-  if (!input || typeof input.challengeId !== 'string' || input.challengeId === 'founder' || !Object.hasOwn(challenges, input.challengeId) ||
+  if (!input || typeof input.challengeId !== 'string' || ['founder', 'living'].includes(input.challengeId) || !Object.hasOwn(challenges, input.challengeId) ||
       !Array.isArray(input.moves) || input.moves.length > 32) return null;
   const challenge = challenges[input.challengeId];
   const assumptions = validAssumptions(input.assumptions);

@@ -17,7 +17,8 @@ test('joins company and recent signal evidence by ID and omits raw ZoomInfo data
   const snapshot = buildSnapshot(assignments, records, signals, new Date('2026-12-07'));
   assert.equal(snapshot.missing, 1);
   assert.equal(snapshot.districts.fidi.count, 0);
-  assert.deepEqual(snapshot.districts.flatiron.accounts, [{ id: 'private-1', sector: 'other', size: 'unknown', evidence: [{ kind: 'leadership', age: 4 }] }]);
+  assert.deepEqual(snapshot.districts.flatiron.accounts, [{ id: 'private-1', sector: 'other', size: 'unknown', evidence: [{ kind: 'leadership', age: 4 }],
+    developments: [{ kind: 'leadership', date: '2026-12-03', sources: ['scoop'] }] }]);
   assert.deepEqual(snapshot.districts.midtown.accounts, snapshot.districts.flatiron.accounts);
   assert.doesNotMatch(JSON.stringify(snapshot), /-123|example|summary/);
 });
@@ -32,7 +33,27 @@ test('exact ZIP replay ingests redeemed search and enrichment shapes, classifies
   ]);
   assert.equal(snapshot.missing, 1);
   assert.equal(snapshot.geography, 'hq-zip');
-  assert.deepEqual(snapshot.districts.hudson.accounts, [{ id: 'private-1', sector: 'finance', size: 'mid', evidence: [{ kind: 'partnership', age: 1 }] }]);
+  const [account] = snapshot.districts.hudson.accounts;
+  assert.equal(account.sector, 'finance');
+  assert.deepEqual(account.evidence, [{ kind: 'partnership', age: 1 }, { kind: 'hiring', age: 6 }]);
+  assert.equal(account.developments.filter(item => item.kind === 'partnership').length, 2);
+});
+
+test('the Living City capture deduplicates evidence, preserves dated provenance and omits source text', () => {
+  const record = { id: '8', attributes: { name: 'Licensed company', zipCode: '11249', primaryIndustryCode: 'retail', recentFundingDate: '2026-12-01' } };
+  const signals = [{ status: 'success', company: { zoominfoCompanyId: 8 }, signals: [
+    { signalType: 'news', date: '2026-12-01', details: { categories: ['FUNDING'], title: 'Licensed article' } },
+    { signalType: 'news', date: '2026-12-03', details: { categories: ['GENERAL_NEWS'] } },
+    { signalType: 'intent', date: '2026-12-09', details: {} },
+  ] }];
+  const scoops = [{ attributes: { company: { id: 8 }, types: [{ type: 'Divestiture' }], originalPublishedDate: '2026-11-20', publishedDate: '2026-12-04' } }];
+  const market = buildSnapshot(null, [record], signals, new Date('2026-12-07'), scoops, { technology: [{ family: 'warehouse', data: [{ id: '8' }, { id: '9' }] }] });
+  const [account] = market.districts.williamsburg.accounts;
+  assert.equal(account.sector, 'retail');
+  assert.deepEqual(account.technology, ['warehouse']);
+  assert.deepEqual(account.developments, [{ kind: 'funding', date: '2026-12-01', sources: ['company', 'news'] },
+    { kind: 'acquisition', date: '2026-11-20', sources: ['scoop'] }]);
+  assert.doesNotMatch(JSON.stringify(market), /Licensed|title|person/);
 });
 
 test('exchanges app credentials once and sends exact-domain searches through the documented path', async () => {

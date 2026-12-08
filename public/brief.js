@@ -7,7 +7,7 @@ function clean(value) {
   return String(value ?? '').replace(/[\r\n]/g, ' ').replace(/[<>]/g, '');
 }
 
-export function buildBrief({ challenge, market, report, stresses, assumptions, stations, date, launch, observed = [] }) {
+export function buildBrief({ challenge, market, report, stresses, assumptions, stations, date, launch, observed = [], intelligence }) {
   const profile = market.icp;
   const approver = profile.name ? clean(profile.name) : 'New York City target profile';
   const risks = [
@@ -66,6 +66,9 @@ export function buildBrief({ challenge, market, report, stresses, assumptions, s
     ]),
     '## Stress tests', '',
     ...stressCases.map(({ id, label, description }) => `- **${label}** — ${dollars(stresses[id])}. ${description}`),
+    ...(intelligence ? ['', '## Intelligence reviewed', '',
+      `- ${clean(intelligence.offer)} · intelligence day ${intelligence.day} · ${intelligence.spent} simulated research points spent.`,
+      `- ${intelligence.timing} timing checks and ${intelligence.paths} buying path checks. Verify dated triggers, current roles, and deal authority before releasing spend.`] : []),
     ...(observed.length ? ['', '## Observed CRM input', '', ...observed.map(row =>
       `- ${row.channel} — ${row.q} qualified of ${row.n} reached · ${row.won} closed won · ${dollars(row.spend)} reported spend · current model setting ${assumptions[row.channel]}% (suggested ${row.applied}%).`)] : []),
     '', '## Spend review', '',

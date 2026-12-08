@@ -6,7 +6,8 @@ const integer = (value, [min, max]) => {
   const n = value === '' || value == null ? NaN : Number(value);
   return Number.isInteger(n) && n >= min && n <= max ? n : null;
 };
-const sectorCodes = { software: ['software', 'bizservice.techconsulting'], finance: ['finance', 'software.finance'], enterprise: ['bizservice'] };
+const sectorCodes = { software: ['software', 'bizservice.techconsulting'], finance: ['finance', 'software.finance'], enterprise: ['bizservice'],
+  health: ['healthservices', 'software.health'], retail: ['retail'] };
 const headcounts = { small: [1, 99], mid: [100, 499], large: [500, null] };
 
 export function validLaunch(input) {

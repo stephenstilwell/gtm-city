@@ -7,6 +7,7 @@ export const districts = [
   { id: 'lic', name: 'Long Island City', short: 'Long Island City', point: [-73.9438, 40.7473], station: [-73.9451, 40.7466], zip: '11101', color: '#db9b5c', total: 63, ready: 11, fit: 'Logistics technology', label: [15, -25], moment: 'Operations meetup' },
   { id: 'soho', name: 'SoHo', short: 'SoHo', point: [-74.0000, 40.7250], station: [-74.0031, 40.7262], zip: '10012', color: '#ffc689', total: 52, ready: 10, fit: 'Financial software & services', label: [12, -10] },
   { id: 'downtown', name: 'Downtown Brooklyn', short: 'Downtown BK', point: [-73.9785, 40.6855], station: [-73.9775, 40.6844], zip: '11217', color: '#ffc689', total: 46, ready: 8, fit: 'Business services & IT', label: [12, -11] },
+  { id: 'williamsburg', name: 'Williamsburg', short: 'Williamsburg', point: [-73.9615, 40.7188], station: [-73.9578, 40.7173], zip: '11249', color: '#f2bc84', total: 34, ready: 8, fit: 'Retail & software', label: [13, 4] },
 ];
 
 export const channels = [
@@ -21,9 +22,10 @@ export const presets = {
   layered: { name: 'Layered launch', moves: [['flatiron', 'partner', 2], ['flatiron', 'sprint', 3], ['flatiron', 'subway', 1], ['fidi', 'dinner', 3]] },
 };
 
-export const sectors = { software: 'Software & IT', finance: 'Finance & fintech', enterprise: 'Business services', other: 'Other / unknown' };
+export const sectors = { software: 'Software & IT', finance: 'Finance & fintech', enterprise: 'Business services', health: 'Healthcare & healthtech', retail: 'Retail', other: 'Other / unknown' };
 export const sizeBands = { small: 'Under 100', mid: '100–499', large: '500+', unknown: 'Unknown' };
-export const triggers = { intent: 'Research intent', expansion: 'Expansion', leadership: 'Leadership change', partnership: 'Partnership', launch: 'Product launch' };
+export const triggers = { intent: 'Research intent', expansion: 'Expansion', leadership: 'Leadership change', partnership: 'Partnership', launch: 'Product launch',
+  funding: 'Funding', acquisition: 'Ownership change', project: 'Business project', hiring: 'Hiring', contraction: 'Contraction' };
 export const buyerRoles = { economic: 'Budget owner', technical: 'Technical evaluator', operator: 'Operational champion', partner: 'Partner or introducer' };
 
 export const districtNotes = {
@@ -35,6 +37,7 @@ export const districtNotes = {
   lic: 'Court Square and the Queens waterfront across the East River.',
   soho: 'Cast-iron blocks between Houston and Canal Streets.',
   downtown: 'Brooklyn’s Atlantic Terminal and the Flatbush Avenue corridor.',
+  williamsburg: 'Bedford Avenue and Brooklyn’s north waterfront.',
 };
 
 export const challenges = {
@@ -92,6 +95,12 @@ export const challenges = {
       { district: 'flatiron', name: 'Competing operator summit', start: 13, end: 17, sectors: ['software'], competing: true },
       { district: 'midtown', name: 'Operators’ forum', start: 13, end: 16, sectors: ['software', 'enterprise'], guestRate: 0.12 },
     ],
+  },
+  living: {
+    name: 'The Living City', title: 'Follow the city’s signals.', days: 28, focus: 'flatiron',
+    budget: 15000, target: 350000, acv: 65000, waveCapacity: 2, guestRole: 'technical',
+    brief: 'Spend six research points to qualify new developments before committing campaign capital.',
+    initial: [], presets: {}, events: [],
   },
   founder: {
     name: 'My launch plan', title: 'Plan your NYC launch.', days: 30, focus: 'flatiron',
@@ -177,6 +186,7 @@ export function makeFixture({ related = false } = {}) {
     lic: ['enterprise', 'enterprise', 'software', 'other'],
     soho: ['finance', 'enterprise', 'finance', 'software'],
     downtown: ['enterprise', 'enterprise', 'software', 'finance'],
+    williamsburg: ['retail', 'software', 'enterprise', 'health'],
   };
   return {
     source: 'fixture',
