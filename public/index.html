@@ -5,17 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101318">
   <meta name="description" content="An interactive New York City go-to-market strategy simulator.">
+  <meta property="og:title" content="GTM City · A New York strategy game">
+  <meta property="og:description" content="You have $8,000 and 14 days. Where would you spend it?">
   <title>GTM City — New York Launch</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#main-workspace">Skip to campaign planning</a>
   <header class="topbar">
     <div class="shell topbar-content">
       <a class="brand" href="./"><img src="./mark.svg" width="34" height="34" alt=""><span>GTM CITY</span></a>
       <span class="top-divider"></span><span class="top-location">NEW YORK CITY</span>
       <nav aria-label="Workspace">
+        <button id="guide-button" class="utility guide-entry">Field guide</button>
         <button id="icp-button" class="utility">Target profile</button>
         <button id="assumptions-button" class="utility">Assumptions</button>
         <button id="sources-button" class="utility">Data &amp; model</button>
@@ -23,7 +27,8 @@
     </div>
   </header>
   <main class="shell">
-    <section class="mission" aria-labelledby="mission-title">
+    <section id="field-guide" aria-labelledby="guide-title" hidden></section>
+    <section id="main-workspace" class="mission" aria-labelledby="mission-title" tabindex="-1">
       <div>
         <div class="eyebrow"><span class="status-dot"></span><label><span class="sr-only">Choose challenge</span><select id="challenge-select"></select></label><span id="mission-days"></span></div>
         <h1 id="mission-title">Take on New York.</h1>
@@ -60,7 +65,7 @@
     <section class="timeline" aria-labelledby="timeline-title">
       <div class="timeline-head">
         <div class="command-title"><span class="command-icon" data-icon="clock"></span><h2 id="timeline-title">Launch timeline</h2></div>
-        <div class="timeline-actions"><button id="seed-button" class="utility" title="Draw a different simulated outcome">Reseed</button><button id="replay-button" class="primary"><span data-icon="run"></span> Replay launch</button></div>
+        <div class="timeline-actions"><button id="seed-button" class="utility" title="Draw a different simulated outcome">Reseed</button><button id="debrief-button" class="secondary" hidden>Debrief</button><button id="replay-button" class="primary"><span data-icon="run"></span> Replay launch</button></div>
       </div>
       <div id="phases" class="phases" aria-label="Campaign deployment waves"></div>
       <label class="scrubber"><span id="replay-day">Day 0</span><input id="day-range" type="range" min="0" value="0" aria-label="Replay day"><output id="replay-result" for="day-range"></output></label>

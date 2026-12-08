@@ -95,7 +95,35 @@ async function run() {
   await cdp('Page.enable');
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 980, deviceScaleFactor: 1, mobile: false });
   await cdp('Page.navigate', { url: website });
-  await until(() => evaluate("document.querySelectorAll('.market-marker').length === 6 && document.querySelector('.moment small').textContent.includes('estimated entries')"), 'street map and MTA evidence');
+  await until(() => evaluate("Boolean(document.querySelector('[data-guide=start]'))"), 'first-visit opening');
+  await until(() => evaluate("document.querySelector('.intro-art img').naturalWidth > 0"), 'opening photograph decoded');
+  assert.match(await evaluate("document.querySelector('#field-guide').textContent"), /\$8,000 and 14 days/);
+  assert.equal((await fetch(siteFile('data/brooklyn-bridge.jpg'))).headers.get('content-type'), 'image/jpeg');
+  await capture('city-opening');
+  await click('[data-guide="start"]');
+  assert.equal(await evaluate('document.activeElement.id'), 'guide-title');
+  assert.equal(await evaluate("document.querySelector('#challenge-select').value"), 'ship');
+  await click('[data-guide="subway"]');
+  assert.match(await evaluate("document.querySelector('.guide-bottom').textContent"), /\$8,000 committed/);
+  assert.equal(await evaluate("document.querySelector('[data-guide=subway]').getAttribute('aria-pressed')"), 'true');
+  await capture('city-first-move');
+  await click('[data-guide="run"]');
+  await until(() => evaluate("document.querySelector('#dialog-title')?.textContent === 'Launch debrief'"), 'guided replay debrief');
+  assert.match(await evaluate("document.querySelector('.report-insight').textContent"), /Pop up and follow up/);
+  await capture('launch-debrief');
+  await click('[data-guide="table"]');
+  const withConflict = await evaluate("document.querySelector('.score-pipeline strong').textContent");
+  assert.equal(await evaluate("document.querySelector('[data-guide=hold]').getAttribute('aria-pressed')"), 'true');
+  await click('[data-guide="retime"]');
+  assert.notEqual(await evaluate("document.querySelector('.score-pipeline strong').textContent"), withConflict);
+  await click('[data-guide="evidence"]');
+  assert.equal(await evaluate("document.querySelectorAll('[data-lab-case]').length"), 5);
+  await click('[data-close]');
+  await click('[data-guide="exit"]');
+  assert.equal(await evaluate("document.querySelector('#challenge-select').value"), 'launch');
+  assert.equal(await evaluate("Boolean(JSON.parse(localStorage.getItem('gtm-city.plan.v2')).plans.ship)"), false);
+  await evaluate('window.scrollTo(0, 0)');
+  await until(() => evaluate("document.querySelectorAll('.market-marker').length === 8 && document.querySelector('.moment small').textContent.includes('estimated entries')"), 'street map and eight MTA anchors');
   const buildings = await evaluate("fetch('./data/buildings.json').then(response => response.json())");
   assert.ok(buildings.length >= 400);
   await capture('desktop');
@@ -216,6 +244,7 @@ async function run() {
     form.elements.objective.value = 'Qualify five pilots';
     form.elements.start.value = '2027-01-11';
     form.elements.dinnerCost.value = '3800';
+    form.elements.requireRole.checked = true;
     form.requestSubmit();
   }`);
   assert.match(await evaluate("document.querySelector('#planning-rail').textContent"), /Risk analytics.*2027-01-11/s);
@@ -235,6 +264,9 @@ async function run() {
   await click('[data-plan-action="calibrate"]');
   await click('[data-phase="1"]');
   await click('[data-play="dinner"]');
+  await click('[data-plan-action="guests"]');
+  assert.equal(await evaluate("document.querySelectorAll('.guest-table tbody tr').length"), 2);
+  await click('[data-close]');
   await click('#brief-button');
   assert.equal(await evaluate("Boolean(document.querySelector('[data-share-challenge]'))"), false);
   await click('[data-download]');
@@ -249,6 +281,7 @@ async function run() {
   if (privateMode) {
     const blocked = await fetch(privatePath, { headers: { 'Sec-Fetch-Site': 'cross-site' } });
     assert.equal(blocked.status, 404);
+    assert.equal((await fetch(privatePath, { headers: { Origin: 'https://example.com' } })).status, 404);
     await cdp('Page.navigate', { url: siteFile('?private').href });
     await until(() => evaluate("document.querySelector('#source-badge').textContent === 'PRIVATE ZOOMINFO'"), 'private ZoomInfo cohort');
     const cohort = await evaluate("fetch('/private/market').then(response => response.json())");
@@ -296,7 +329,13 @@ async function run() {
   await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   if (await evaluate("document.querySelector('#pitch-button').getAttribute('aria-pressed')") === 'true') await click('[data-map="reset"]');
   await evaluate('window.scrollTo(0, 0)');
-  await until(() => evaluate("document.documentElement.scrollWidth === innerWidth && innerWidth === 390"), 'mobile layout without overflow');
+  await until(() => evaluate("document.documentElement.scrollWidth === innerWidth && innerWidth === 390"), 'mobile layout without overflow').catch(async error => {
+    const overflows = await evaluate(`({ viewport: innerWidth, elements: [...document.querySelectorAll('body *')]
+      .filter(element => element.getBoundingClientRect().right > 391)
+      .slice(0, 12).map(element => element.id || element.getAttribute('class') || element.tagName) })`);
+    await capture('mobile-overflow');
+    throw new Error(error.message + ' ' + JSON.stringify(overflows));
+  });
   await until(() => evaluate(`[...document.querySelectorAll('.marker-label')].every(label => {
     const bounds = label.getBoundingClientRect();
     const map = document.querySelector('.map-panel').getBoundingClientRect();
@@ -314,12 +353,24 @@ async function run() {
   assert.ok(await evaluate("document.querySelector('#dialog').scrollWidth <= document.querySelector('#dialog').clientWidth + 2"));
   await capture('launch-mobile');
   await click('[data-close]');
+  await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await cdp('Page.navigate', { url: siteFile('?tour=1').href });
+  await until(() => evaluate("Boolean(document.querySelector('[data-guide=start]'))"), 'returning visitor tour deep link');
+  await until(() => evaluate("document.querySelector('.intro-art img').naturalWidth > 0"), 'mobile opening photograph decoded');
+  await capture('city-opening-mobile');
+  await click('[data-guide="start"]');
+  await click('[data-guide="partner"]');
+  await click('[data-guide="run"]');
+  assert.equal(await evaluate("document.querySelector('#dialog-title').textContent"), 'Launch debrief');
+  await click('[data-close]');
+  await click('[data-guide="exit"]');
+  assert.equal(await evaluate("document.querySelector('#challenge-select').value"), 'founder');
   assert.deepEqual(errors, []);
-  console.log('Browser smoke passed for the map, optimizer, launch brief, cohort and CRM imports, invitation brief, exports, and mobile.');
+  console.log('Browser smoke passed for the field guide, debrief, map, optimizer, founder planning, exports, and mobile.');
 }
 
 try {
-  await Promise.race([run(), delay(45000, undefined, { ref: false }).then(() => { throw new Error('Browser smoke timed out'); })]);
+  await Promise.race([run(), delay(55000, undefined, { ref: false }).then(() => { throw new Error('Browser smoke timed out'); })]);
 } finally {
   socket?.close();
   for (const child of children.reverse()) child.kill();

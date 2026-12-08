@@ -206,8 +206,8 @@ export function unwrap(payload, key) {
 
 async function main() {
   const { values } = parseArgs({ options: {
-    cohort: { type: 'string' }, mcp: { type: 'string' }, signals: { type: 'string' },
-    scoops: { type: 'string' }, hq: { type: 'boolean' }, contacts: { type: 'string' },
+    cohort: { type: 'string' }, mcp: { type: 'string', multiple: true }, signals: { type: 'string' },
+    scoops: { type: 'string' }, hq: { type: 'boolean' }, contacts: { type: 'string', multiple: true },
     'guest-index': { type: 'boolean' }, 'auth-check': { type: 'string' },
   } });
   const credentials = { id: process.env.ZOOMINFO_CLIENT_ID, secret: process.env.ZOOMINFO_CLIENT_SECRET,
@@ -224,10 +224,11 @@ async function main() {
   }
   const json = async path => JSON.parse(await readFile(path, 'utf8'));
   const assignments = values.hq ? null : validateCohort(await json(values.cohort));
-  const records = values.mcp ? unwrap(await json(values.mcp), 'company') : await searchDomains(assignments, credentials);
+  const captures = async (paths, key) => (await Promise.all(paths.map(async path => unwrap(await json(path), key)))).flat();
+  const records = values.mcp ? await captures(values.mcp, 'company') : await searchDomains(assignments, credentials);
   const signals = values.signals ? unwrap(await json(values.signals), 'results') : [];
   const scoops = values.scoops ? unwrap(await json(values.scoops), 'data') : [];
-  const contactRecords = values.contacts ? unwrap(await json(values.contacts), 'data') : [];
+  const contactRecords = values.contacts ? await captures(values.contacts, 'data') : [];
   const guestIndex = values['guest-index'] ? {} : null;
   const snapshot = buildSnapshot(assignments, records, signals, new Date(), scoops, { contactRecords, guestIndex });
   const output = new URL('../.local/', import.meta.url);

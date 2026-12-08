@@ -45,7 +45,9 @@ export function searchStrategies(task, progress = () => {}, policy = searchPolic
   const protectedKeys = new Set(locked.map(move => keyFor([move])));
   const optionsByPhase = hasAccounts ? districts.flatMap(district => channels.flatMap(channel => phases.flatMap((day, i) => {
     const move = [district.id, channel.id, i + 1];
-    if (!inputs[channel.id] || day <= after || day + channel.lag > challenge.days || lockedPlacements.has(placement(move)) ||
+    const canReach = market.districts[district.id]?.accounts.length || challenge.events.some(event =>
+      event.district === district.id && !event.competing && event.guestRate);
+    if (!canReach || !inputs[channel.id] || day <= after || day + channel.lag > challenge.days || lockedPlacements.has(placement(move)) ||
         costs.get(channel.id) > usable - lockedCost) return [];
     return [move];
   }))) : [];

@@ -31,6 +31,7 @@ export function launchSetup(launch) {
       <p>Replace the model defaults with all-in estimates or written quotes in USD.</p>
       <div class="input-grid">${field('dinnerCost', 'Executive dinner', [500, 100000])}${field('dinnerSeats', 'Buyer seats after hosts', [1, 50])}
       ${channels.filter(channel => channel.id !== 'dinner').map(channel => field(`${channel.id}Cost`, channel.name, [500, 100000], p.costs?.[channel.id] ?? channel.cost)).join('')}</div>
+      <label class="check-row"><input name="requireRole" type="checkbox"${p.requireRole ? ' checked' : ''}> Require buyer-role evidence for dinner seats</label>
     </details>
     <div class="dialog-actions"><button class="primary" type="submit">Save launch brief</button></div></form>`;
 }
@@ -55,7 +56,7 @@ export function importSetup(kind, active) {
 
 export function outcomesView(rows) {
   return `
-    <p class="dialog-intro">These are your observed counts. Suggested conversion inputs blend the qualified rate with 30 equivalent accounts at the model’s cold conversion rate. The interval describes the imported qualified rate, subject to the sample’s limits.</p>
+    <p class="dialog-intro">These are your observed counts. Suggested channel inputs blend the qualified rate with 30 equivalent accounts at the model’s cold conversion rate, then account for your overall conversion setting. The interval describes the imported qualified rate.</p>
     <div class="planning-table"><table><thead><tr><th scope="col">Channel</th><th scope="col">Qualified / reached</th><th scope="col">Observed rate · 95% interval</th><th scope="col">Closed won</th><th scope="col">Spend</th><th scope="col">Suggested input</th></tr></thead>
       <tbody>${rows.map(row => `<tr><th scope="row">${channels.find(channel => channel.id === row.channel).name}</th>
         <td>${row.q} / ${row.n}</td><td>${pct(row.rate)} · ${pct(row.lower)}–${pct(row.upper)}</td><td>${row.won}</td><td>${dollars(row.spend)}</td><td>${row.applied}%</td></tr>`).join('')}</tbody></table></div>
@@ -79,7 +80,7 @@ export function labView(rows, source) {
 export function guestView(campaigns, challenge, market) {
   const role = buyerRoles[challenge.guestRole] ?? 'Buyer';
   return `
-    <p class="dialog-intro">${role} is the dinner priority. Each seat is an account to research. Review the actual decision-maker, a relevant discussion topic, and a follow-up owner before invitations.</p>
+    <p class="dialog-intro">${role} is ${challenge.requireGuestRole ? 'required for a dinner seat. Incomplete coverage can leave seats open' : 'the dinner priority'}. Each seat is an account to research. Confirm the actual decision-maker, a discussion topic, and a follow-up owner before invitations.</p>
     ${campaigns.length ? campaigns.map(campaign => {
       const district = districts.find(item => item.id === campaign.district);
       return `<article class="guest-table"><h3>${district.name} · ${dateForDay(challenge.start, campaign.day) || `day ${campaign.day}`}</h3>

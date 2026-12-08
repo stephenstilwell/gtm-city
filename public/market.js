@@ -4,7 +4,9 @@ export const districts = [
   { id: 'flatiron', name: 'Flatiron', short: 'Flatiron', point: [-73.9896, 40.7409], station: [-73.9894, 40.7413], zip: '10010', color: '#ff8e46', total: 143, ready: 39, fit: 'Data & infrastructure', label: [14, -18], moment: 'Cloud infrastructure meetup' },
   { id: 'fidi', name: 'Financial District', short: 'FiDi', point: [-74.0095, 40.7087], station: [-74.0078, 40.7104], zip: '10038', color: '#eaa655', total: 122, ready: 32, fit: 'Fintech & risk', label: [-13, -14], moment: 'Risk leaders roundtable' },
   { id: 'dumbo', name: 'DUMBO', short: 'DUMBO', point: [-73.9894, 40.7037], station: [-73.9869, 40.7014], zip: '11201', color: '#de9755', total: 76, ready: 15, fit: 'Developer tools', label: [15, 6], moment: 'Developer meetup' },
-  { id: 'lic', name: 'Long Island City', short: 'Long Island City', point: [-73.9438, 40.7473], station: [-73.9451, 40.7466], zip: '11101', color: '#db9b5c', total: 63, ready: 11, fit: 'Logistics technology', label: [15, -14], moment: 'Operations meetup' },
+  { id: 'lic', name: 'Long Island City', short: 'Long Island City', point: [-73.9438, 40.7473], station: [-73.9451, 40.7466], zip: '11101', color: '#db9b5c', total: 63, ready: 11, fit: 'Logistics technology', label: [15, -25], moment: 'Operations meetup' },
+  { id: 'soho', name: 'SoHo', short: 'SoHo', point: [-74.0000, 40.7250], station: [-74.0031, 40.7262], zip: '10012', color: '#ffc689', total: 52, ready: 10, fit: 'Financial software & services', label: [12, -10] },
+  { id: 'downtown', name: 'Downtown Brooklyn', short: 'Downtown BK', point: [-73.9785, 40.6855], station: [-73.9775, 40.6844], zip: '11217', color: '#ffc689', total: 46, ready: 8, fit: 'Business services & IT', label: [12, -11] },
 ];
 
 export const channels = [
@@ -23,6 +25,17 @@ export const sectors = { software: 'Software & IT', finance: 'Finance & fintech'
 export const sizeBands = { small: 'Under 100', mid: '100–499', large: '500+', unknown: 'Unknown' };
 export const triggers = { intent: 'Research intent', expansion: 'Expansion', leadership: 'Leadership change', partnership: 'Partnership', launch: 'Product launch' };
 export const buyerRoles = { economic: 'Budget owner', technical: 'Technical evaluator', operator: 'Operational champion', partner: 'Partner or introducer' };
+
+export const districtNotes = {
+  midtown: 'Times Square and the west side convention corridor.',
+  hudson: 'The far west side between Penn Station and the Hudson.',
+  flatiron: 'Broadway meets Fifth Avenue by Madison Square Park.',
+  fidi: 'The city’s original street grid at the foot of Manhattan.',
+  dumbo: 'Brooklyn’s waterfront between the Manhattan and Brooklyn bridges.',
+  lic: 'Court Square and the Queens waterfront across the East River.',
+  soho: 'Cast-iron blocks between Houston and Canal Streets.',
+  downtown: 'Brooklyn’s Atlantic Terminal and the Flatbush Avenue corridor.',
+};
 
 export const challenges = {
   launch: {
@@ -132,7 +145,9 @@ export function validateCustomEvent(input, challenge) {
 
 export function matchedSignal(account, trigger) {
   const records = account.evidence ?? (account.signal ? [{ kind: account.signal, age: 0 }] : []);
-  return records.find(signal => (!trigger || signal.kind === trigger) && signal.age >= 0 && signal.age <= 90);
+  return records.reduce((latest, signal) =>
+    (!trigger || signal.kind === trigger) && signal.age >= 0 && signal.age <= 90 && (!latest || signal.age < latest.age)
+      ? signal : latest, undefined);
 }
 
 export function applyIcp(market, profile = {}) {
@@ -160,6 +175,8 @@ export function makeFixture({ related = false } = {}) {
     fidi: ['finance', 'finance', 'finance', 'software', 'enterprise'],
     dumbo: ['software', 'software', 'enterprise'],
     lic: ['enterprise', 'enterprise', 'software', 'other'],
+    soho: ['finance', 'enterprise', 'finance', 'software'],
+    downtown: ['enterprise', 'enterprise', 'software', 'finance'],
   };
   return {
     source: 'fixture',

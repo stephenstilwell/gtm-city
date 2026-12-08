@@ -99,7 +99,10 @@ export function prepareSimulation(market, stations, challenge, signalBlind = fal
         const entries = stations[district]?.entries;
         const stationFactor = Number.isFinite(entries) && entries >= 0 ? clamp(Math.sqrt(entries / 45000), 0.55, 1.35) : 1;
         const local = new Set((market.districts[district]?.accounts ?? []).map(account => account.id));
-        const candidates = [...local].map(id => assess(accounts.get(id), events, day, channel));
+        const dinnerGate = channel === 'dinner' && challenge.requireGuestRole;
+        const candidates = [...local].map(id => accounts.get(id))
+          .filter(account => !dinnerGate || account.roles?.includes(challenge.guestRole))
+          .map(account => assess(account, events, day, channel));
         if (channel === 'subway' || channel === 'partner') {
           for (const account of accounts.values()) {
             if (local.has(account.id)) continue;
@@ -183,6 +186,7 @@ export function simulate(moves, assumptions, market, stationByDistrict = {}, opt
     let warm = 0;
     let matched = 0;
     let eventMatched = 0;
+    let competingMatches = 0;
     let guestCount = 0;
     for (const { account, readiness, warmth = 0, affinity, competition } of reached) {
       const [base, high] = channel.rates;
@@ -195,12 +199,14 @@ export function simulate(moves, assumptions, market, stationByDistrict = {}, opt
       if (warmth > 0) warm++;
       if (readiness > 0) matched++;
       if (affinity > 0) eventMatched++;
+      if (competition > 0) competingMatches++;
       if (!local.has(account.id)) guestCount++;
-      if (rate === 0) continue;
       audience.add(account.id);
+      const inTarget = !options.countOnly || options.countOnly.has(account.id);
+      if (inTarget) qualified?.add(account.id);
+      if (rate === 0) continue;
       const touch = { group: options.ignoreHierarchy ? account.id : account.group ?? account.id, district, channel: channel.id, day, due, rate, priorityRate };
-      if (!options.countOnly || options.countOnly.has(account.id)) {
-        qualified?.add(account.id);
+      if (inTarget) {
         if (!summary) touches.push(touch);
         else if (due <= challenge.days) contribute(touch);
       }
@@ -209,7 +215,7 @@ export function simulate(moves, assumptions, market, stationByDistrict = {}, opt
         engaged.get(account.id).push(touch);
       }
     }
-    Object.assign(campaign, { reached: reached.length, matched, warm, eventMatched, guestCount, event, competingEvent });
+    Object.assign(campaign, { reached: reached.length, matched, warm, eventMatched, competingMatches, guestCount, event, competingEvent });
     if (!summary && channel.id === 'dinner') campaign.invitees = reached.map(({ account }) => ({
       id: account.id, roles: account.roles ?? [], trigger: account.relevant?.kind ?? null,
     }));

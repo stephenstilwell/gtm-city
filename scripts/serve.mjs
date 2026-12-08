@@ -7,7 +7,7 @@ const publicRoot = fileURLToPath(new URL('../public', import.meta.url));
 const snapshot = new URL('../.local/market.json', import.meta.url);
 const port = Number(process.env.PORT ?? 4173);
 const privateMode = process.argv.includes('--private');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
 
 createServer(async (request, response) => {
   response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -20,8 +20,9 @@ createServer(async (request, response) => {
     const pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
     if (pathname === '/private/market') {
       const host = request.headers.host;
+      const { origin } = request.headers;
       if (!privateMode || ![`127.0.0.1:${port}`, `localhost:${port}`].includes(host) ||
-          !['same-origin', undefined].includes(request.headers['sec-fetch-site'])) {
+          (origin && origin !== `http://${host}`) || !['same-origin', undefined].includes(request.headers['sec-fetch-site'])) {
         response.writeHead(404).end();
         return;
       }

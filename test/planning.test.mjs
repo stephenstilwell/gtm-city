@@ -54,6 +54,8 @@ test('historical outcomes stay separate and update only the suggested channel mu
   assert.ok(dinner.applied > 100 && dinner.applied < dinner.rate / 0.085 * 100);
   assert.equal(sprint.lower, 0);
   assert.ok(sprint.applied > 0 && sprint.applied < 100);
+  const withGlobalMultiplier = calibrateOutcomes(parseOutcomes(input), 150)[0];
+  assert.ok(Math.abs(withGlobalMultiplier.applied * 1.5 - dinner.applied) <= 1);
   assert.throws(() => parseOutcomes(outcomesHeader + '\ndinner,40,4,5,4000'), /Closed won/);
 });
 
@@ -65,6 +67,13 @@ test('ZoomInfo signal ages reflect the planned date without mutating the capture
   assert.equal(future.districts.flatiron.accounts[0].evidence[0].age, 99);
   assert.equal(applyIcp(future, { trigger: 'expansion', strict: true }).districts.flatiron.count, 0);
   assert.equal(market.districts.flatiron.accounts[0].evidence[0].age, 65);
+});
+
+test('the most recent in-scope signal wins regardless of import order', () => {
+  const evidence = [{ kind: 'expansion', age: 55 }, { kind: 'intent', age: 10 }, { kind: 'expansion', age: 12 }];
+  const market = { districts: { flatiron: { accounts: [{ id: 'test', evidence }] } } };
+  assert.equal(applyIcp(market, { trigger: 'expansion' }).districts.flatiron.accounts[0].relevant.age, 12);
+  assert.equal(applyIcp(market).districts.flatiron.accounts[0].relevant.age, 10);
 });
 
 test('the evidence lab isolates eligibility, group counting, response and ordering on one dinner plan', () => {
@@ -102,6 +111,15 @@ test('dinner invitations honor capacity and competition changes only matching ca
   assert.equal(new Set(dinner.invitees.map(guest => groupById.get(guest.id))).size, 12);
   assert.equal(dinner.competingEvent.name, 'Competing operator summit');
   assert.ok(clear.pipeline > report.pipeline);
+});
+
+test('a founder can require role evidence for dinner, without excluding those accounts from other channels', () => {
+  const market = applyIcp(parseCohort([cohortHeader, 'flatiron,A1,finance,mid,,,,economic',
+    'flatiron,A2,finance,mid,,,,technical', 'flatiron,A3,finance,mid,,,,'].join('\n')));
+  const challenge = launchChallenge(validLaunch({ ...launch, requireRole: 'on' }));
+  const report = simulate([['flatiron', 'dinner', 1], ['flatiron', 'sprint', 2]], defaults, market, {}, { challenge });
+  assert.deepEqual(report.campaigns[0].invitees.map(guest => guest.roles), [['economic']]);
+  assert.equal(report.campaigns[1].reached, 3);
 });
 
 test('replanning keeps launched campaigns and only explains feasible retiming', () => {

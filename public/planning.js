@@ -29,14 +29,16 @@ export function validLaunch(input) {
       [days, budget, target, acv, waveCapacity, dinnerSeats, dinnerCost, ...Object.values(costs)].includes(null)) return null;
   const profile = validateIcp(input?.profile ?? input);
   const role = Object.hasOwn(buyerRoles, input?.role) ? input.role : 'economic';
-  return { product, objective, buyer, start, days, budget, target, acv, waveCapacity, dinnerSeats, dinnerCost, costs, profile, role };
+  const requireRole = input?.requireRole === true || input?.requireRole === 'on';
+  return { product, objective, buyer, start, days, budget, target, acv, waveCapacity, dinnerSeats, dinnerCost, costs, profile, role, requireRole };
 }
 
 export function launchChallenge(plan) {
   const base = challenges.founder;
   return plan ? {
     ...base, brief: plan.objective, days: plan.days, start: plan.start, budget: plan.budget, target: plan.target, acv: plan.acv,
-    waveCapacity: plan.waveCapacity, capacity: { dinner: plan.dinnerSeats }, costs: { ...plan.costs, dinner: plan.dinnerCost }, guestRole: plan.role,
+    waveCapacity: plan.waveCapacity, capacity: { dinner: plan.dinnerSeats }, costs: { ...plan.costs, dinner: plan.dinnerCost },
+    guestRole: plan.role, requireGuestRole: plan.requireRole,
   } : base;
 }
 
@@ -105,7 +107,7 @@ export function parseOutcomes(input) {
   return [...totals.values()];
 }
 
-export function calibrateOutcomes(observed) {
+export function calibrateOutcomes(observed, overallConversion = 100) {
   return observed.map(row => {
     const channel = channels.find(item => item.id === row.channel);
     const rate = row.q / row.n;
@@ -115,7 +117,8 @@ export function calibrateOutcomes(observed) {
     const weight = 1 + z ** 2 / row.n;
     const prior = 30;
     const base = channel.rates[0];
-    const applied = Math.min(250, Math.round((row.q + prior * base) / (row.n + prior) / base * 100));
+    const effective = (row.q + prior * base) / (row.n + prior) / base;
+    const applied = Math.min(250, Math.round(effective * 10000 / overallConversion));
     return { ...row, rate, lower: Math.max(0, (center - spread) / weight), upper: Math.min(1, (center + spread) / weight), applied };
   });
 }

@@ -5,7 +5,7 @@ const labels = [
   ['BROOKLYN', -73.952, 40.704, 0], ['NEW JERSEY', -74.028, 40.754, -0.94],
   ['Hudson River', -74.010, 40.772, -0.96], ['East River', -73.962, 40.728, -0.84],
 ];
-const base = [-73.975, 40.739];
+const base = [-73.975, 40.7315];
 
 export function stationMatches(data) {
   return Object.fromEntries(districts.map(district => {
@@ -17,6 +17,8 @@ export function stationMatches(data) {
 
 export function makeMap(data, pixelCanvas, markers, onSelect) {
   const context = pixelCanvas.getContext('2d');
+  const backdrop = document.createElement('canvas');
+  const baseContext = backdrop.getContext('2d');
   const parent = pixelCanvas.parentElement;
   let view = { zoom: 1, x: 0, y: 0 };
   let layer = 'accounts';
@@ -28,6 +30,7 @@ export function makeMap(data, pixelCanvas, markers, onSelect) {
   let pitched = false;
   let offset;
   let frame;
+  let backdropKey;
   const buildings = [...(data.buildings ?? [])].sort((a, b) => b[1][0][1] - a[1][0][1]);
   const buttons = districts.map(district => {
     const button = document.createElement('button');
@@ -43,47 +46,60 @@ export function makeMap(data, pixelCanvas, markers, onSelect) {
   function draw() {
     frame = null;
     const { width, height } = parent.getBoundingClientRect();
-    const scale = Math.min(width * 10.5, Math.max(3950, height * 11.3)) * view.zoom;
-    const ratio = window.devicePixelRatio || 1;
+    if (!width || !height) return;
+    const scale = Math.min(width * (width < 500 ? 9 : 10.5), Math.max(3950, height * 11.3)) * view.zoom;
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
     if (pixelCanvas.width !== Math.round(width * ratio) || pixelCanvas.height !== Math.round(height * ratio)) {
       pixelCanvas.width = Math.round(width * ratio);
       pixelCanvas.height = Math.round(height * ratio);
     }
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     const project = ([lng, lat]) => [width * 0.49 + (lng - base[0]) * scale * 0.76 + view.x,
-      height * (pitched ? 0.61 : (width < 500 ? 0.49 : 0.52)) -
+      height * (pitched ? 0.56 : (width < 500 ? 0.47 : 0.5)) -
       (lat - base[1]) * scale * (pitched ? 0.65 : 1) + view.y];
-    function path(points, close = false) {
+    function path(points, close = false, target = context) {
       if (!points.length) return;
-      context.moveTo(...project(points[0]));
-      for (let index = 1; index < points.length; index++) context.lineTo(...project(points[index]));
-      if (close) context.closePath();
+      target.moveTo(...project(points[0]));
+      for (let index = 1; index < points.length; index++) target.lineTo(...project(points[index]));
+      if (close) target.closePath();
     }
-    context.fillStyle = '#121f29';
-    context.fillRect(0, 0, width, height);
-    context.beginPath();
-    for (const polygon of data.land) for (const ring of polygon) path(ring, true);
-    context.fillStyle = '#1d2930';
-    context.fill('evenodd');
-    context.strokeStyle = '#3b4a4d';
-    context.lineWidth = 1.25;
-    context.stroke();
-    context.beginPath();
-    for (const street of data.streets) path(street);
-    context.strokeStyle = '#334048';
-    context.lineWidth = view.zoom > 1.5 ? 0.85 : 0.6;
-    context.stroke();
+    const nextBackdrop = [width, height, ratio, pitched, view.zoom, view.x, view.y].join('/');
+    if (backdropKey !== nextBackdrop) {
+      backdropKey = nextBackdrop;
+      backdrop.width = pixelCanvas.width;
+      backdrop.height = pixelCanvas.height;
+      baseContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const water = baseContext.createLinearGradient(0, 0, width, height);
+      water.addColorStop(0, '#172832');
+      water.addColorStop(1, '#0d1a22');
+      baseContext.fillStyle = water;
+      baseContext.fillRect(0, 0, width, height);
+      baseContext.beginPath();
+      for (const polygon of data.land) for (const ring of polygon) path(ring, true, baseContext);
+      baseContext.fillStyle = '#252e31';
+      baseContext.fill('evenodd');
+      baseContext.strokeStyle = '#56615c';
+      baseContext.lineWidth = 1.15;
+      baseContext.stroke();
+      baseContext.beginPath();
+      for (const street of data.streets) path(street, false, baseContext);
+      baseContext.strokeStyle = '#3a4547';
+      baseContext.lineWidth = view.zoom > 1.5 ? 0.85 : 0.6;
+      baseContext.stroke();
+      if (pitched) drawBuildings();
+    }
+    context.drawImage(backdrop, 0, 0, width, height);
 
-    if (pitched) {
+    function drawBuildings() {
       const wall = ([x1, y1], [x2, y2], roof) => {
-        context.beginPath();
-        context.moveTo(x1, y1);
-        context.lineTo(x2, y2);
-        context.lineTo(x2, y2 - roof);
-        context.lineTo(x1, y1 - roof);
-        context.closePath();
-        context.fillStyle = x2 > x1 ? '#2f424d' : '#1e2f39';
-        context.fill();
+        baseContext.beginPath();
+        baseContext.moveTo(x1, y1);
+        baseContext.lineTo(x2, y2);
+        baseContext.lineTo(x2, y2 - roof);
+        baseContext.lineTo(x1, y1 - roof);
+        baseContext.closePath();
+        baseContext.fillStyle = x2 > x1 ? '#49504b' : '#2d393e';
+        baseContext.fill();
       };
       for (const [roofHeight, outline] of buildings) {
         const points = outline.map(project);
@@ -91,15 +107,15 @@ export function makeMap(data, pixelCanvas, markers, onSelect) {
         const roof = Math.min(height * 0.19, roofHeight * scale * 0.000016);
         if (x < -25 || x > width + 25 || y < -25 || y - roof > height + 25) continue;
         for (const [index, point] of points.entries()) wall(point, points[(index + 1) % points.length], roof);
-        context.beginPath();
-        context.moveTo(points[0][0], points[0][1] - roof);
-        for (const [a, b] of points) context.lineTo(a, b - roof);
-        context.closePath();
-        context.fillStyle = '#3a4e59';
-        context.fill();
-        context.strokeStyle = '#64758199';
-        context.lineWidth = 0.55;
-        context.stroke();
+        baseContext.beginPath();
+        baseContext.moveTo(points[0][0], points[0][1] - roof);
+        for (const [a, b] of points) baseContext.lineTo(a, b - roof);
+        baseContext.closePath();
+        baseContext.fillStyle = '#58615b';
+        baseContext.fill();
+        baseContext.strokeStyle = '#84877a88';
+        baseContext.lineWidth = 0.55;
+        baseContext.stroke();
       }
     }
 
@@ -128,7 +144,7 @@ export function makeMap(data, pixelCanvas, markers, onSelect) {
         context.moveTo(x, y);
         context.lineTo(...station);
         context.lineWidth = 2;
-        context.strokeStyle = '#9fbcff';
+        context.strokeStyle = event.competing ? '#e79c93' : '#9fbcff';
         context.setLineDash([3, 4]);
         context.stroke();
         context.setLineDash([]);
@@ -152,6 +168,24 @@ export function makeMap(data, pixelCanvas, markers, onSelect) {
         heat.addColorStop(1, color + '00');
         context.fillStyle = heat;
         context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+      }
+    }
+
+    for (const campaign of result?.campaigns ?? []) {
+      if (cursor < campaign.day || cursor > campaign.due) continue;
+      const district = districts.find(item => item.id === campaign.district);
+      const [x, y] = project(district.point);
+      const radius = 22 + ((cursor - campaign.day) / campaign.channel.lag) * 20;
+      context.beginPath();
+      context.ellipse(x, y, radius, radius * (pitched ? .55 : 1), 0, 0, Math.PI * 2);
+      context.strokeStyle = campaign.channel.color + 'ac';
+      context.lineWidth = cursor === campaign.day ? 2.4 : 1.2;
+      context.stroke();
+      if (campaign.channel.id === 'subway') {
+        context.beginPath();
+        context.moveTo(x, y);
+        context.lineTo(...project(stationByDistrict[district.id]?.point ?? district.station));
+        context.stroke();
       }
     }
 

@@ -41,6 +41,18 @@ test('same company in multiple district assignments contributes no more than one
   assert.equal(result.unique, 1);
 });
 
+test('campaign slots still count as planned reach at zero modeled response', () => {
+  const market = applyIcp(makeFixture());
+  const assumptions = { ...defaults, dinner: 0 };
+  const plan = [['flatiron', 'dinner', 1]];
+  const full = simulate(plan, assumptions, market);
+  const fast = simulate(plan, assumptions, market, {}, { summary: true, countOnly: new Set(market.districts.flatiron.accounts.map(account => account.id)) });
+  assert.equal(full.pipeline, 0);
+  assert.equal(full.audience, full.campaigns[0].reached);
+  assert.equal(fast.qualifiedAudience, full.campaigns[0].reached);
+  assert.equal(fast.unique, 0);
+});
+
 test('MTA footfall changes the subway assumption without changing account counts', () => {
   const plan = [['flatiron', 'subway']];
   const market = makeFixture();

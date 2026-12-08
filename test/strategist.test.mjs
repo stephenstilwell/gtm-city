@@ -60,6 +60,16 @@ test('a per-wave capacity applies across districts and campaigns', () => {
   assert.throws(() => searchStrategies({ ...task, keep: true }), /per-wave capacity/);
 });
 
+test('a sparse cohort still considers visitor campaigns in districts without local accounts', () => {
+  const challenge = { ...challenges.ship, budget: 5000, presets: {}, initial: [],
+    events: [{ district: 'midtown', name: 'Partner day', start: 4, end: 4, sectors: ['software'], guestRate: 1 }] };
+  const market = applyIcp({ districts: { dumbo: { accounts: [{ id: 'buyer', sector: 'software' }] } } });
+  const result = searchStrategies({ market, assumptions: challenge, challenge });
+  const best = result.strategies.find(row => row.categories.includes('pipeline'));
+  assert.deepEqual(best.moves, [['midtown', 'partner', 2]]);
+  assert.equal(best.decisions[0].guests, 1);
+});
+
 test('a captured parent reduces opportunity counting without merging subsidiary audiences', () => {
   const account = { id: 'one', group: 'shared', evidence: [{ kind: 'intent', age: 0 }] };
   const market = { districts: { flatiron: { accounts: [account] }, fidi: { accounts: [{ ...account, id: 'two' }] } } };
