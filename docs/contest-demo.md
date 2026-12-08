@@ -4,6 +4,8 @@
 
 For a ZoomInfo-focused cut, open [The Living City](https://stephenstilwell.github.io/gtm-city/?living=1) after the subway debrief. Compare before research, then investigate the Midtown partnership under **Commercial systems rollout** and compare again. Use the side-by-side cross-scores to explain how the same plan behaves when you change the information available. The [private MCP runbook](living-city.md) covers the corresponding authorized playback and the cases where evidence confirms a choice or leaves it unresolved.
 
+For a founder-story cut, open [The Founder Run](https://stephenstilwell.github.io/gtm-city/founder-run.html). Decide the first campaign, reserve a follow-up slot, show week two’s signed contract value and week three’s cash receipt, then point back to the intelligence comparison and the planning studio. The [verified public run](founder-run.md#replay-verification) gives a repeatable sequence.
+
 ## Record a 4:20 walkthrough
 
 | Time | Show | Say |

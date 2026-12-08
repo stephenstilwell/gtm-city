@@ -31,6 +31,8 @@ The results depend on the scenario rates, event attendance model, and the indepe
 
 The Living City joins dated entries by aliased account. It gates campaign knowledge at the later of the bulletin day and investigation day, while reported age drives decay. The next-campaign comparison scores the full feasible single-move set over the same already planned campaigns. Committed waves stay closed after the intelligence clock advances. The browser stores the fictional run and keeps the private run in memory. [Living City methods](living-city.md).
 
+The Founder Run uses the same map, intelligence desk, one-move comparison, and campaign engine. The simulator optionally emits the first sampled qualification per buying group. A separate weekly settlement resolves follow-ups and posts collections after their due checkpoint. The public save stores the starting configuration and accepted action journal, then recomputes the ledger on load. An authorized private run uses an in-memory journal. [Run terms and verification](founder-run.md).
+
 ## Verification
 
 The unit suite covers budgets, alternate strategy rankings, exact distribution, response maturity, event and follow-up timing, seeded replay, deduplication, live-response shapes, and the OAuth request contract. The browser suite drives maps, replay, comparisons, campaign scheduling, ICP editing, Markdown export, persistence, mobile layout and the private read path. `npm run test:browser -- --private` requires a local snapshot.

@@ -30,6 +30,7 @@ Participant-provided opening limits are **2,500 data credits** and **5,000 AI cr
 | Living City milestone | ZoomInfo MCP | Technology filter, executive contact preview, recommendations, similar companies, and taxonomy lookups | Provider-documented free operations. No contact data redeemed. |
 | Living City milestone | ZoomInfo MCP | One Account Research and one Contact Research invocation | Two AI Action calls. The connector supplied no billed AI total or remaining balances. No generated prose entered the snapshot. |
 | Living City milestone | Local and public app | Research point accounting, timed replay, and controlled comparisons | Zero provider calls. Research points are a simulation input. |
+| Founder Run milestone | ZoomInfo MCP and local replay | One lookup for buying groups and two role taxonomies. Reused the existing local snapshot for the campaign. | Provider-documented free lookup. Zero new redeems or AI Actions. |
 
 The milestone capped new-company enrich attempts at 24, checked all signal types for one already-enriched company, and limited AI evaluation to two invocations. Actual balances remain unverified. The API usage endpoint is a separate authorized surface and may differ from the contest credit dashboard. [Tool charges](https://docs.gtm.ai/docs/available-mcp-tools), [Usage API](https://docs.gtm.ai/reference/userinterface_userusage).
 
