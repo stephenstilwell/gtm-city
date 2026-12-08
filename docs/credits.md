@@ -37,3 +37,17 @@ The milestone capped new-company enrich attempts at 24, checked all signal types
 Search before enriching. Run narrow account-level checks. The REST command makes one OAuth exchange and up to 30 company search requests, with no paid enrichment and no automatic retry. The public app makes zero ZoomInfo or AI calls.
 
 Track any additional runs by date, surface, feature, request count, redeemed company count, returned signal records, documented charge, and provider-confirmed credit delta. [ZoomInfo company search usage](https://docs.gtm.ai/reference/searchinterface_searchcompany).
+
+## v0.8 · December 8, 2026
+
+| Work | Credit exposure | Decision benefit |
+| --- | --- | --- |
+| Company and Scoop previews, topic and product lookups | Non-redeemed searches and lookup use no data credits. Independent request and result limits still apply. | Screened date-bounded funding, hiring and business events. Targeted more ZIP anchors before enrichment and resolved warehouse and CRM product tags. |
+| Two Company Enrich batches, eight IDs and six IDs | At most 14 new-company charges before Records Under Management. | Confirmed exact HQ, recent funding fields and ownership coverage across several reachable markets. |
+| Company Signals on two sets of six accounts, with one repeat on the first set | At most 12 distinct company records before management history across these calls. The repeat and already-managed company enrichments may use the same entitlement. | Joined hiring, business and funding developments with stack and role checks. No intent in the six multi-signal responses. |
+| Two contact previews and two positive technology searches | No contact redemptions. No documented data charge for non-redeemed search. | Broader role coverage and a positive warehouse observation. The CRM search returned no match in its shortlist. |
+| Offer-specific Account Research on one company | One AI Action with variable cost. The response had no billed total. | Flagged a funding and hiring question. A primary source changed the applicable offer. |
+
+The 2,500 data and 5,000 AI figures are participant-reported opening allowances. The connected MCP catalog offers no balance endpoint and the app entry-point tool surfaced no usage information. No separate ZoomInfo credential was configured in this workspace. Get current figures from GTM One Settings → Billing or Usage, or Admin Portal → Usage and AI Action Credits Dashboard, according to entitlement. The separately authorized Usage API reports API usage and limits. It may not show the contest balances. [MCP credit and usage docs](https://gtm.ai/docs/mcp/credits), [GTM One credits](https://gtm.ai/docs/gtm-one/audiences/overview-of-credits), [Usage API](https://docs.gtm.ai/reference/userinterface_userusage).
+
+Spend the next focused credits on unresolved decisions, such as a credible partnerships route with a missing role, a conflicting company hierarchy, or an offer-matched intent topic after entitlement confirmation. Use free previews for coverage first, bound the paid shortlist, and check actual balances before scaling beyond the v0.8 sample.

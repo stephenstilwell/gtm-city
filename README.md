@@ -2,6 +2,8 @@
 
 GTM City is a strategy simulator for launching a B2B product in New York. Its flagship challenge gives you $25,000 and 30 days to build $1 million in modeled qualified pipeline.
 
+[Try the Commercial Brief](https://stephenstilwell.github.io/gtm-city/founder-run.html?brief=1). Choose a New York market, explain the first offer and price, and see whether the decision survives when you withhold commercial evidence. The public sample is fictional. The [authorized ZoomInfo replay](docs/commercial-brief.md) uses verified company records, corporate relationships, recent developments, buying roles and technology observations to produce the same decisions.
+
 [Play the Founder Run](https://stephenstilwell.github.io/gtm-city/founder-run.html). Start with $25,000 and no customers. In four weeks, research the city, choose how to acquire buyers, follow up, and decide whether to reinvest after invoices clear. The [Founder Run guide](docs/founder-run.md) describes the game and its assumptions.
 
 [Play the field guide](https://stephenstilwell.github.io/gtm-city/?tour=1). Make the $8,000 subway decision in Midtown, review the launch debrief, then take on a competing event at The Founder’s Table. The guide runs alongside your saved workspace.
@@ -52,4 +54,5 @@ The private replay supports nine HQ ZIP anchors, user-selected district assignme
 - [Contest walkthrough and recording script](docs/contest-demo.md)
 - [Living City and authorized MCP replay](docs/living-city.md)
 - [Founder Run, cash flow, and replay](docs/founder-run.md)
+- [Commercial Brief, private MCP workflow, and contest data permissions](docs/commercial-brief.md)
 - [Launch quality audit](docs/launch-audit.md)

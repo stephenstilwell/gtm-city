@@ -1,7 +1,8 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
-import { districts } from '../public/market.js';
+import { districts, triggers } from '../public/market.js';
+import { offers } from '../public/intelligence.js';
 
 const origin = 'https://api.zoominfo.com';
 const jsonApi = 'application/vnd.api+json';
@@ -100,13 +101,12 @@ function profileOf(attributes) {
 }
 
 function parentOf(attributes) {
-  const value = String(attributes?.ultimateParentId || attributes?.parentId || '');
-  return /^-?[1-9]\d*$/.test(value) ? value : null;
+  return [attributes?.ultimateParentId, attributes?.parentId].map(String).find(value => /^-?[1-9]\d*$/.test(value)) ?? null;
 }
 
-function collectEvidence(signalResults, scoopRecords, detailsById, now) {
+function collectEvidence(signalResults, scoopRecords, detailsById, now, intentTopics) {
   const evidenceById = new Map();
-  function append(id, kind, value, source) {
+  function append(id, kind, value, source, matchedOffers = []) {
     id = String(id);
     if (!detailsById.has(id)) return;
     const stamp = Date.parse(value);
@@ -116,8 +116,9 @@ function collectEvidence(signalResults, scoopRecords, detailsById, now) {
     if (!evidenceById.has(id)) evidenceById.set(id, new Map());
     const developments = evidenceById.get(id);
     const key = `${kind}/${date}`;
-    if (!developments.has(key)) developments.set(key, { kind, date, age, sources: new Set() });
+    if (!developments.has(key)) developments.set(key, { kind, date, age, sources: new Set(), offers: new Set() });
     developments.get(key).sources.add(source);
+    for (const offer of matchedOffers) developments.get(key).offers.add(offer);
   }
   function scoops(id, types, date) {
     for (const type of types ?? []) append(id, scoopKinds.get(String(type.type ?? type).toLowerCase()), date, 'scoop');
@@ -126,7 +127,10 @@ function collectEvidence(signalResults, scoopRecords, detailsById, now) {
     if (record.status !== 'success' || !Array.isArray(record.signals)) continue;
     const id = record.company?.zoominfoCompanyId;
     for (const signal of record.signals) {
-      if (signal.signalType === 'intent') append(id, 'intent', signal.date, 'intent');
+      if (signal.signalType === 'intent') {
+        const topic = signal.details?.topic;
+        append(id, 'intent', signal.date, 'intent', intentTopics.get(topic?.name ?? topic) ?? []);
+      }
       if (signal.signalType === 'scoop') scoops(id, signal.details?.types, signal.date);
       if (signal.signalType === 'news') {
         for (const category of signal.details?.categories ?? []) {
@@ -167,7 +171,24 @@ export function buildSnapshot(assignments, records, signalResults = [], now = ne
     if (!matches.has(domain)) matches.set(domain, new Set());
     matches.get(domain).add(id);
   }
-  const evidenceById = collectEvidence(signalResults, scoopRecords, detailsById, now);
+  const intentTopics = new Map(Object.entries(options.intentTopics ?? {}));
+  for (const [topic, mapping] of intentTopics) {
+    if (!topic.trim() || !Array.isArray(mapping) || !mapping.length || mapping.some(offer => !Object.hasOwn(offers, offer))) {
+      throw new Error('Intent topics must map exact provider topic names to supported offer IDs.');
+    }
+  }
+  const evidenceById = collectEvidence(signalResults, scoopRecords, detailsById, now, intentTopics);
+  if (options.signalReviews != null && !Array.isArray(options.signalReviews)) throw new Error('Signal reviews must be an array.');
+  for (const review of options.signalReviews ?? []) {
+    const { companyId, kind, date, offers: scopedOffers, sourceUrl } = review ?? {};
+    if (!/^-?\d+$/.test(String(companyId)) || !Object.hasOwn(triggers, kind) || ['intent', 'contraction'].includes(kind) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^https:\/\//.test(sourceUrl) || !Array.isArray(scopedOffers) ||
+        scopedOffers.some(offer => !Object.hasOwn(offers, offer))) throw new Error('Signal reviews require a company ID, dated event, approved offer IDs and a primary source URL.');
+    const observed = evidenceById.get(String(companyId))?.get(`${kind}/${date}`);
+    if (!observed) continue;
+    observed.reviewedOffers = [...new Set(scopedOffers)].sort();
+    observed.sources.add('review');
+  }
   const rolesById = collectRoles(options.contactRecords ?? []);
   const technologyById = collectTechnology(options.technology ?? []);
   const locations = assignments ?? [...detailsById].map(([id, attrs]) => ({
@@ -207,7 +228,8 @@ export function buildSnapshot(assignments, records, signalResults = [], now = ne
     const latest = new Map();
     for (const item of chronological) if (!latest.has(item.kind)) latest.set(item.kind, { kind: item.kind, age: item.age });
     const evidence = [...latest.values()].sort((a, b) => a.age - b.age || a.kind.localeCompare(b.kind));
-    const developments = chronological.slice(0, 16).map(({ kind, date, sources }) => ({ kind, date, sources: [...sources].sort() }));
+    const developments = chronological.slice(0, 16).map(({ kind, date, sources, offers: matchedOffers, reviewedOffers }) => ({ kind, date, sources: [...sources].sort(),
+      ...(matchedOffers.size ? { offers: [...matchedOffers].sort() } : {}), ...(reviewedOffers ? { reviewedOffers } : {}) }));
     const bucket = byDistrict[district];
     const group = groupFor(id);
     const alias = aliases.get(id);
@@ -247,7 +269,8 @@ async function main() {
     cohort: { type: 'string' }, mcp: { type: 'string', multiple: true }, signals: { type: 'string', multiple: true },
     scoops: { type: 'string', multiple: true }, hq: { type: 'boolean' }, contacts: { type: 'string', multiple: true },
     technology: { type: 'string', multiple: true },
-    'guest-index': { type: 'boolean' }, 'auth-check': { type: 'string' },
+    'guest-index': { type: 'boolean' }, 'auth-check': { type: 'string' }, 'intent-topics': { type: 'string' },
+    'expires-at': { type: 'string' }, 'signal-review': { type: 'string' },
   } });
   const credentials = { id: process.env.ZOOMINFO_CLIENT_ID, secret: process.env.ZOOMINFO_CLIENT_SECRET,
     accessToken: process.env.ZOOMINFO_ACCESS_TOKEN };
@@ -270,7 +293,13 @@ async function main() {
   const contactRecords = values.contacts ? await captures(values.contacts, 'data') : [];
   const guestIndex = values['guest-index'] ? {} : null;
   const technology = values.technology ? (await Promise.all(values.technology.map(json))).flat() : [];
-  const snapshot = buildSnapshot(assignments, records, signals, new Date(), scoops, { contactRecords, technology, guestIndex });
+  const intentTopics = values['intent-topics'] ? await json(values['intent-topics']) : {};
+  const signalReviews = values['signal-review'] ? await json(values['signal-review']) : [];
+  const now = new Date();
+  const expiry = values['expires-at'] ? Date.parse(values['expires-at']) : null;
+  if (expiry !== null && !(expiry > now)) throw new Error('Use a future ISO timestamp for --expires-at.');
+  const snapshot = buildSnapshot(assignments, records, signals, now, scoops, { contactRecords, technology, guestIndex, intentTopics, signalReviews });
+  if (expiry !== null) snapshot.expiresAt = new Date(expiry).toISOString();
   const output = new URL('../.local/', import.meta.url);
   await mkdir(output, { recursive: true });
   const temp = new URL(`market-${process.pid}.json`, output);

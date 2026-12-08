@@ -37,6 +37,8 @@ These are fixed plans and leave room for adaptation. For example, a founder with
 
 ## ZoomInfo and privacy
 
+For the evidence-led start, open [Commercial Brief](https://stephenstilwell.github.io/gtm-city/founder-run.html?brief=1), or use `?private&brief=1` in the authorized loopback preview. The selected offer and evidence set the modeled price and first draft. Its separate public save tracks replay actions. [Commercial Brief workflow and assumptions](commercial-brief.md).
+
 Use the authorized MCP capture workflow in [The Living City](living-city.md), then run `npm run dev -- --private` and open `http://127.0.0.1:4173/founder-run.html?private`. The run uses the snapshot’s verified HQ sample, dated categories, known company groups, inferred roles, and positive technology coverage. The research brief can frame an optional Account Research question about a specific follow-up slot. The browser sends no vendor requests.
 
 One free taxonomy check resolved Partnership and Finance Executive job functions. This connection returned no buying-group taxonomy entries. Org Chart Enrich is a documented separately scoped option for a specific authorized company. The Founder Run uses existing role and group evidence, retaining uncertainty where the sample has gaps. [ZoomInfo scopes](https://docs.gtm.ai/docs/zoominfo-oauth-scopes), [Org Chart Enrich](https://docs.gtm.ai/reference/enrichinterface_enrichorgchart).

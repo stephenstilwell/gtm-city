@@ -470,6 +470,27 @@ async function run() {
   await capture('founder-run-finale');
   await dismissRunDialog();
 
+  await cdp('Page.navigate', { url: siteFile('founder-run.html?brief=1').href });
+  await until(() => evaluate("document.querySelector('#founder-market')?.value === 'hudson'"), 'public commercial brief');
+  assert.match(await evaluate("document.querySelector('#founder-evidence').textContent"), /Funding.*Hiring.*CRM observed/s);
+  await until(() => evaluate('innerWidth === 390 && document.documentElement.scrollWidth === 390'), 'commercial brief mobile layout');
+  await capture('commercial-brief-mobile');
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 980, deviceScaleFactor: 1, mobile: false });
+  await capture('commercial-brief');
+  await click('#founder-withhold');
+  assert.equal(await evaluate("document.querySelector('#run-start button').disabled"), true);
+  assert.match(await evaluate("document.querySelector('#founder-evidence').textContent"), /Hold the launch/);
+  await click('#founder-withhold');
+  await choose('#founder-market', 'soho');
+  assert.match(await evaluate("document.querySelector('#founder-evidence').textContent"), /Ask the observed partnerships function/);
+  await click('#run-start button');
+  assert.equal(await evaluate("document.querySelector('#run-district').value"), 'soho');
+  assert.match(await evaluate("document.querySelector('.run-toolbar').textContent"), /1 research point left.*\$24,000/);
+  assert.match(await evaluate("document.querySelector('#run-commit').textContent"), /1 \/ 2 actions/);
+  await cdp('Page.reload');
+  await until(() => evaluate("document.querySelector('#run-district')?.value === 'soho'"), 'commercial brief draft restored');
+  assert.match(await evaluate("document.querySelector('.run-toolbar').textContent"), /\$24,000 simulated annual value/);
+
   if (privateMode) {
     await cdp('Page.navigate', { url: siteFile('founder-run.html?private').href });
     await until(() => evaluate("document.querySelector('#run-briefing').textContent.includes('Private ZoomInfo capture')"), 'private Founder Run');
@@ -480,6 +501,15 @@ async function run() {
     await click('[data-intel="timing"]');
     assert.equal(await evaluate("JSON.parse(localStorage.getItem('gtm-city.founder-run.v1')).history.length"), 4);
     await dismissRunDialog();
+    await cdp('Page.navigate', { url: siteFile('founder-run.html?private&brief=1').href });
+    await until(() => evaluate("document.querySelector('#run-briefing').textContent.includes('Private ZoomInfo capture')"), 'authorized commercial brief');
+    assert.doesNotMatch(await evaluate("document.querySelector('#run-briefing').textContent"), /Fictional companies/);
+    await capture('commercial-brief-private');
+    assert.equal(await evaluate("JSON.parse(localStorage.getItem('gtm-city.commercial-brief.v1')).launch.district"), 'soho');
+  } else {
+    await cdp('Page.navigate', { url: siteFile('founder-run.html?private&brief=1').href });
+    await until(() => evaluate("document.querySelector('#run-briefing').textContent.includes('Authorized capture required')"), 'unsupported private brief');
+    assert.equal(await evaluate("document.querySelector('#run-start button').disabled"), true);
   }
   assert.deepEqual(errors, []);
   console.log('Browser smoke passed for the Founder Run, Living City, field guide, map, optimizer, founder planning, exports, and mobile.');

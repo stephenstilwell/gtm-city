@@ -2,15 +2,18 @@ import { makeMap, stationMatches } from './map.js';
 import { channels, districts } from './market.js';
 import { cityLeads, makeLivingMarket, qualifyLead, researchRequest } from './intelligence.js';
 import { intelligenceDecision, intelligenceDesk } from './intelligence-view.js';
-import { availableFollowups, closeWeek, compareWeek, draftWeek, newRun, previewWeek, restoreRun, runChallenge,
-  runMarket, runTerms, runWeeks, weekEnd, weekStart } from './founder-run-model.js';
-import { runBriefing, runCommit, runDistrict, runHeader, runPipeline, weekReport } from './founder-run-view.js';
+import { evidencePlans } from './founder-evidence.js';
+import { availableFollowups, closeWeek, compareWeek, draftFromEvidence, draftWeek, newRun, previewWeek, restoreRun, runChallenge,
+  runEconomics, runMarket, runTerms, runWeeks, weekEnd, weekStart } from './founder-run-model.js';
+import { commercialBrief, runBriefing, runCommit, runDistrict, runHeader, runPipeline, weekReport } from './founder-run-view.js';
 import { dollars, text } from './format.js';
 
 const get = id => document.getElementById(id);
 const dialog = get('run-dialog');
-const storage = 'gtm-city.founder-run.v1';
-const privateRequested = new URLSearchParams(location.search).has('private');
+const query = new URLSearchParams(location.search);
+const commercial = query.has('brief');
+const privateRequested = query.has('private');
+const storage = commercial ? 'gtm-city.commercial-brief.v1' : 'gtm-city.founder-run.v1';
 const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
 let raw, leads, run, map, comparison, ridershipDate;
 let stations = {};
@@ -20,22 +23,35 @@ let selected = 'midtown';
 let intelDistrict = selected;
 let intelLead;
 let layer = 'accounts';
-let briefing = { seed: 17 };
+let briefing = { seed: 17, ...(commercial && { offer: 'rollout' }) };
+let unavailable = false;
+let launchPlan;
 
 function announce(message) { get('run-status').textContent = message; }
 
 function persist() {
   if (!run || raw.source !== 'fixture') return;
   const { offer, seed, sector, history } = run;
-  try { localStorage.setItem(storage, JSON.stringify({ offer, seed, sector, history: history.map(row => row.action), draft: draftInput })); }
+  try { localStorage.setItem(storage, JSON.stringify({ offer, seed, sector, launch: run.launch, history: history.map(row => row.action), draft: draftInput })); }
   catch { /* Browser storage is optional. */ }
+}
+
+function renderCommercialBrief() {
+  const form = get('run-start');
+  const withheld = get('founder-withhold')?.checked;
+  const input = new FormData(form);
+  const plans = raw && !unavailable ? evidencePlans(leads, { offer: input.get('offer'), sector: input.get('sector') }, withheld) : [];
+  launchPlan = plans.find(plan => plan.district === briefing.district) ?? plans[0];
+  get('founder-evidence').innerHTML = commercialBrief(plans, launchPlan, raw?.source, unavailable, withheld);
+  form.querySelector('[type="submit"]').disabled = !launchPlan;
 }
 
 function render() {
   get('run-briefing').hidden = Boolean(run);
   get('run-workspace').hidden = !run;
   if (!run) {
-    get('run-briefing').innerHTML = runBriefing(raw?.source, briefing);
+    get('run-briefing').innerHTML = runBriefing(raw?.source, { ...briefing, commercial, unavailable });
+    if (commercial) renderCommercialBrief();
     return;
   }
   const focus = document.activeElement;
@@ -73,10 +89,11 @@ function showResearch() {
 }
 
 function showModel() {
+  const { acv, firstInvoice, baseClose } = runEconomics(run);
   openDialog('Model and terms', `<dl class="sources">
     <dt>Cash and time</dt><dd>${dollars(runTerms.capital)} starting cash, ${dollars(runTerms.overhead)} overhead each week and ${runTerms.actionsPerWeek} founder actions per week. If closing cash cannot cover the next week’s overhead, the run ends before future invoices are collected.</dd>
-    <dt>Pipeline and wins</dt><dd>Shared GTM City campaign rates produce qualified opportunities. A follow-up action resolves up to ${runTerms.batch} previously qualified groups using a seeded ${runTerms.baseClose * 100}% illustrative close rate. A relationship touch and an investigated target role can each add ten percentage points.</dd>
-    <dt>Contracts and cash</dt><dd>A win books ${dollars(runTerms.acv)} of annual contract value. The following checkpoint collects a first invoice of ${dollars(runTerms.firstInvoice)}. Future invoices sit outside the run. The current run uses seed ${run?.seed ?? briefing.seed}.</dd>
+    <dt>Pipeline and wins</dt><dd>Shared GTM City campaign rates produce qualified opportunities. A follow-up action resolves up to ${runTerms.batch} previously qualified groups using a seeded ${baseClose * 100}% illustrative close rate. A relationship touch and an investigated target role can each add ten percentage points.</dd>
+    <dt>Contracts and cash</dt><dd>A win books ${dollars(acv)} of annual contract value. The following checkpoint collects a first invoice of ${dollars(firstInvoice)}. Future invoices sit outside the run. The current run uses seed ${run?.seed ?? briefing.seed}.</dd>
     <dt>Evidence</dt><dd>${raw?.source === 'zoominfo' ? `Authorized snapshot captured ${text(raw.capturedAt?.slice(0, 10))}. Dated records and inferred roles support campaign planning. ` : 'Public companies, business events and roles are fictional. '}Research points are simulated. NYC geography and historical ridership come from <a href="https://opendata.cityofnewyork.us/">NYC Open Data</a> and <a href="https://data.ny.gov/d/wujg-7c2s">MTA ridership</a>.</dd>
     </dl>`);
 }
@@ -191,9 +208,11 @@ function intelAction(action) {
 document.addEventListener('submit', event => {
   if (event.target.id !== 'run-start' || !raw) return;
   event.preventDefault();
+  if (commercial && !launchPlan) return;
   const input = new FormData(event.target);
-  run = newRun(input.get('offer'), briefing.seed, input.get('sector'));
-  selected = runWeeks[0].district;
+  run = newRun(input.get('offer'), briefing.seed, input.get('sector'), commercial ? launchPlan : null);
+  selected = run.launch?.district ?? runWeeks[0].district;
+  if (run.launch) draftInput = draftFromEvidence(launchPlan);
   render();
   get('run-title').focus();
 });
@@ -213,6 +232,12 @@ document.addEventListener('click', event => {
 
 document.addEventListener('change', event => {
   const { id, value } = event.target;
+  if (commercial && event.target.form?.id === 'run-start') {
+    if (id === 'founder-market') briefing.district = value;
+    renderCommercialBrief();
+    if (id === 'founder-market') get(id)?.focus({ preventScroll: true });
+    return;
+  }
   if (id === 'run-district') { chooseDistrict(value); return; }
   if (id === 'intel-district') { intelDistrict = value; intelLead = undefined; }
   else if (id === 'intel-account') intelLead = value;
@@ -232,9 +257,11 @@ const [geography, routes, buildings, snapshot] = await Promise.all([
   json('./data/nyc.json').catch(() => null), json('./data/routes.json').catch(() => []), json('./data/buildings.json').catch(() => []),
   privateRequested && local ? json('./private/market').catch(() => null) : null,
 ]);
-raw = snapshot?.source === 'zoominfo' ? snapshot : makeLivingMarket();
+const authorized = snapshot?.source === 'zoominfo';
+unavailable = commercial && privateRequested && !authorized;
+raw = authorized ? snapshot : makeLivingMarket({ commercial });
 leads = cityLeads(raw);
-if (privateRequested && !snapshot) announce('Private evidence is unavailable. The run uses the public fictional cohort.');
+if (privateRequested && !authorized && !unavailable) announce('Private evidence is unavailable. The run uses the public fictional cohort.');
 if (geography) {
   stations = stationMatches(geography);
   ridershipDate = geography.period;
@@ -244,13 +271,16 @@ if (geography) {
   }
 } else get('run-map-error').hidden = false;
 
-if (raw.source === 'fixture') {
+if (raw.source === 'fixture' && !unavailable) {
   try {
     const saved = JSON.parse(localStorage.getItem(storage));
     if (saved) {
-      run = restoreRun(raw, saved, stations);
-      draftInput = saved.draft ?? {};
-      selected = runWeeks[run.week - 1].district;
+      const plan = commercial ? evidencePlans(leads, saved).find(item => item.district === saved.launch?.district) : null;
+      if (!commercial || plan) {
+        run = restoreRun(raw, saved, stations, plan);
+        draftInput = saved.draft ?? {};
+        selected = run.week === 1 && plan ? plan.district : runWeeks[run.week - 1].district;
+      }
     }
   } catch { /* An unreadable session starts fresh. */ }
 }

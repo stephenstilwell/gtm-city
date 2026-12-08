@@ -1,5 +1,19 @@
 # GTM City contest walkthrough
 
+## v0.8 submission cut
+
+Open the [Commercial Brief](https://stephenstilwell.github.io/gtm-city/founder-run.html?brief=1). Use the authorized local equivalent only for audiences and surfaces ZoomInfo has approved. Show the mode label up front. Keep the public link on screen at the end.
+
+| Time | Show |
+| --- | --- |
+| 0:00–0:20 | Open Commercial systems rollout. The founder has $25,000. Point to the funding and hiring clues, the buyer role, and the technology footprint behind the first market and offer. |
+| 0:20–0:45 | Select **Withhold commercial evidence for comparison**. The city and firmographics are still available, and the recommendation changes to **Hold the launch**. Restore the evidence. |
+| 0:45–1:15 | Change market. In the fictional demo, Hudson Yards supports a fixed-scope pilot and an account sprint. SoHo supports a smaller discovery commitment with a partner introduction. For the authorized run, use the current comparison between markets and offers surfaced by `npm run demo:founder -- --private`. |
+| 1:15–1:50 | Choose **Test this brief**. Show the campaign draft, research points and modeled contract value. Make clear that a signed contract creates an invoice, and only collections increase spendable cash. |
+| 1:50–2:20 | Show a saved week in Founder Run and the Planning Studio. Return to the public link and explain that the fixture demo stays available after the contest account window. |
+
+The public cut can show the feature and the data types used without showing licensed screen content, derived output, credentials, or contact details. Repeat the controlled comparison with an authorized seat if ZoomInfo approves the judging arrangements. [Official rules](https://www.zoominfo.com/builder-contest-rules) · [Authorized demo runbook](commercial-brief.md)
+
 [Play the guided demo](https://stephenstilwell.github.io/gtm-city/?tour=1). **Make your first move** opens a two-stop route. The guide uses fictional companies and its own campaign plans. Leaving it returns players to their previous workspace.
 
 For a ZoomInfo-focused cut, open [The Living City](https://stephenstilwell.github.io/gtm-city/?living=1) after the subway debrief. Compare before research, then investigate the Midtown partnership under **Commercial systems rollout** and compare again. Use the side-by-side cross-scores to explain how the same plan behaves when you change the information available. The [private MCP runbook](living-city.md) covers the corresponding authorized playback and the cases where evidence confirms a choice or leaves it unresolved.

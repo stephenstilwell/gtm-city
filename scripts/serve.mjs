@@ -27,6 +27,11 @@ createServer(async (request, response) => {
         return;
       }
       const body = await readFile(snapshot);
+      const { expiresAt } = JSON.parse(body);
+      if (expiresAt && !(Date.parse(expiresAt) > Date.now())) {
+        response.writeHead(404, { 'Cache-Control': 'no-store' }).end();
+        return;
+      }
       response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       response.end(request.method === 'GET' ? body : undefined);
       return;

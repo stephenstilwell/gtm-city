@@ -245,7 +245,7 @@ nav { display: flex; gap: 23px; margin-left: auto; }
 .icon-button { display: grid; place-items: center; padding: 0; width: 29px; height: 29px; border: 1px solid #3b4651; border-radius: 5px; background: #222a33; color: #c1c9d0; flex: none; }
 .icon-button:hover { color: var(--gold); }
 .empty { margin: 10px 0 2px; font-size: 12px; color: var(--muted); }
-footer { display: flex; justify-content: space-between; align-items: center; gap: 9px; min-height: 56px; color: #9da8b3; font-size: 9px; }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 9px; min-height: 56px; color: #9da8b3; font-size: 9px; }
 footer b { color: var(--gold); }
 #status { font: 12px "Segoe UI", sans-serif; letter-spacing: 0; }
 dialog { width: min(560px, calc(100% - 30px)); max-height: calc(100dvh - 36px); overflow: auto; color: var(--text); background: var(--panel); border: 1px solid #475460; border-radius: 12px; padding: 19px; box-shadow: 0 28px 100px #000b; }

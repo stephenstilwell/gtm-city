@@ -1,6 +1,7 @@
 import { applyIcp, campaignCost, challenges, channels, phaseStarts, sectors } from './market.js';
 import { cityLeads, cityMarket, cityState, compareCityMoves, defaultOffer, offers, qualifyLead } from './intelligence.js';
 import { seededDraw, simulate, validAssumptions, validMoves } from './model.js';
+import { pilotTerms } from './founder-evidence.js';
 
 export const runTerms = {
   capital: 25000, overhead: 2000, actionsPerWeek: 2, batch: 3, acv: 36000,
@@ -25,11 +26,16 @@ const baseChallenge = {
   ],
 };
 
-export function newRun(offer, seed = 17, sector = '') {
+export function newRun(offer, seed = 17, sector = '', plan = null) {
   return { offer: Object.hasOwn(offers, offer) ? offer : defaultOffer,
     sector: Object.hasOwn(sectors, sector) ? sector : '',
     seed: Number.isSafeInteger(seed) && seed >= 0 ? seed : 17,
-    week: 1, cash: runTerms.capital, moves: [], opportunities: [], reports: [], history: [], status: 'open' };
+    week: 1, cash: runTerms.capital, moves: [], opportunities: [], reports: [], history: [], status: 'open',
+    ...(plan && { launch: { district: plan.district, price: plan.anchor.price, firstHire: plan.firstHire } }) };
+}
+
+export function runEconomics(run) {
+  return pilotTerms[run?.launch?.price] ?? runTerms;
 }
 
 export function weekStart(week) {
@@ -40,19 +46,27 @@ export function weekEnd(week) {
   return (weekStart(week + 1) ?? baseChallenge.days + 1) - 1;
 }
 
+export function draftFromEvidence({ district, channel, anchor }) {
+  const day = weekStart(1);
+  return { moves: [[district, channel, 1]], research: ['timing', ...(anchor.buyer ? ['path'] : [])]
+    .map(kind => ({ account: anchor.account, kind, day })) };
+}
+
 export function runTotals(run) {
   const won = run.opportunities.filter(item => item.status === 'won');
+  const { acv, firstInvoice } = runEconomics(run);
   return {
     customers: won.length,
-    pipeline: run.opportunities.filter(item => item.status === 'open').length * runTerms.acv,
-    booked: won.length * runTerms.acv,
+    pipeline: run.opportunities.filter(item => item.status === 'open').length * acv,
+    booked: won.length * acv,
     collected: run.history.reduce((total, item) => total + item.collections, 0),
-    receivables: won.filter(item => item.collectionWeek > run.history.length).length * runTerms.firstInvoice,
+    receivables: won.filter(item => item.collectionWeek > run.history.length).length * firstInvoice,
   };
 }
 
 export function runChallenge(run) {
-  return { ...baseChallenge, guestRole: offers[run.offer].role };
+  const { acv } = runEconomics(run);
+  return { ...baseChallenge, acv, target: runTerms.targetCustomers * acv, guestRole: offers[run.offer].role };
 }
 
 export function moveSpend(moves, challenge) {
@@ -87,7 +101,7 @@ export function availableFollowups(run, draft, leads) {
     const relationship = item.warm || item.channel === 'dinner' || item.channel === 'partner';
     const hasRole = checked.has(item.account) && roleMatches.has(item.account);
     return { ...item, relationship, hasRole,
-      chance: runTerms.baseClose + (relationship ? runTerms.relationshipLift : 0) + (hasRole ? runTerms.roleLift : 0) };
+      chance: runEconomics(run).baseClose + (relationship ? runTerms.relationshipLift : 0) + (hasRole ? runTerms.roleLift : 0) };
   }).sort((a, b) => b.chance - a.chance || a.day - b.day || a.group.localeCompare(b.group));
 }
 
@@ -111,7 +125,7 @@ export function closeWeek(run, input, raw, leads, stations = {}) {
     if (!resolved.has(item.group)) return item;
     return resolved.get(item.group) ? { ...item, status: 'won', collectionWeek: run.week + 1 } : { ...item, status: 'lost' };
   }).concat(newOpportunities.map(item => ({ ...item, status: 'open' })));
-  const collections = opportunities.filter(item => item.collectionWeek === run.week).length * runTerms.firstInvoice;
+  const collections = opportunities.filter(item => item.collectionWeek === run.week).length * runEconomics(run).firstInvoice;
   const campaignSpend = moveSpend(draft.moves, challenge);
   const cash = run.cash - runTerms.overhead - campaignSpend + collections;
   const customers = opportunities.filter(item => item.status === 'won').length;
@@ -126,9 +140,9 @@ export function closeWeek(run, input, raw, leads, stations = {}) {
     reports: draft.state.reports, opportunities, history: [...run.history, record] };
 }
 
-export function restoreRun(raw, payload, stations = {}) {
+export function restoreRun(raw, payload, stations = {}, plan = null) {
   const leads = cityLeads(raw);
-  const starting = newRun(payload?.offer, payload?.seed, payload?.sector);
+  const starting = newRun(payload?.offer, payload?.seed, payload?.sector, plan);
   const history = Array.isArray(payload?.history) ? payload.history.slice(0, runWeeks.length) : [];
   return history.reduce((run, action) => closeWeek(run, action, raw, leads, stations), starting);
 }

@@ -11,8 +11,8 @@ export const offers = {
 export const defaultOffer = 'infrastructure';
 export const technologyNames = { warehouse: 'Data warehouse', crm: 'CRM', security: 'Security tooling', cloud: 'Cloud platform' };
 export const sourceLabels = { scoop: 'ZoomInfo Scoop', news: 'ZoomInfo news', company: 'ZoomInfo company data', intent: 'ZoomInfo intent',
-  capture: 'ZoomInfo capture', fixture: 'Scenario bulletin' };
-export const recencyWeights = { expansion: .8, project: .8, leadership: .6, hiring: .45, acquisition: .65, funding: .55, launch: .65, partnership: .6 };
+  capture: 'ZoomInfo capture', fixture: 'Scenario bulletin', review: 'Primary source reviewed' };
+export const recencyWeights = { expansion: .8, project: .8, leadership: .6, hiring: .45, acquisition: .65, funding: .55, launch: .65, partnership: .6, intent: .5 };
 
 const millisecondsPerDay = 86400000;
 const story = {
@@ -28,7 +28,7 @@ const story = {
   contraction: ['A contraction can interrupt purchasing plans.', 'Confirm the account’s current mandate and ability to proceed.'],
 };
 
-export function makeLivingMarket() {
+export function makeLivingMarket({ commercial = false } = {}) {
   const market = makeFixture({ related: true });
   const slots = {
     midtown: [22, [[2, 'partnership', 1], [5, 'leadership', 8]]],
@@ -41,13 +41,24 @@ export function makeLivingMarket() {
     downtown: [16, [[2, 'hiring', 1], [7, 'project', 15]]],
     williamsburg: [15, [[2, 'launch', 1], [5, 'expansion', 15], [8, 'partnership', 22]]],
   };
-  return { ...market, districts: Object.fromEntries(Object.entries(slots).map(([id, [size, bulletins]]) => [id, {
+  const result = { ...market, districts: Object.fromEntries(Object.entries(slots).map(([id, [size, bulletins]]) => [id, {
     accounts: market.districts[id].accounts.slice(0, size).map((account, i) => ({
       ...account, evidence: [],
       technology: i % 4 === 0 ? ['warehouse'] : i % 7 === 0 ? ['crm'] : [],
       developments: bulletins.filter(([n]) => n === i + 1).map(([, kind, day]) => ({ kind, day, sources: ['fixture'] })),
     })),
   }])) };
+  if (commercial) {
+    const stories = [
+      ['hudson', 0, ['funding', 'hiring'], ['operator', 'economic'], ['crm']],
+      ['soho', 0, ['partnership', 'launch'], ['operator', 'partner'], ['crm']],
+    ];
+    for (const [district, index, kinds, roles, technology] of stories) {
+      Object.assign(result.districts[district].accounts[index], { roles, technology,
+        developments: kinds.map(kind => ({ kind, day: 1, sources: ['fixture'] })) });
+    }
+  }
+  return result;
 }
 
 export function cityLeads(market) {
@@ -93,13 +104,18 @@ export function qualifyLead(lead, profile) {
   return (!profile.sector || lead.account.sector === profile.sector) && (!profile.size || lead.account.size === profile.size);
 }
 
+export function matchesOffer(event, offer, day) {
+  if (event.kind === 'intent') return event.age + day - 1 <= 30 && event.offers?.includes(offer);
+  if (event.reviewedOffers) return event.reviewedOffers.includes(offer);
+  return offers[offer].signals.includes(event.kind);
+}
+
 export function cityMarket(market, leads, state, blind = false) {
-  const offer = offers[state.offer];
   const groups = {};
   for (const lead of leads) {
     const { account, district, events } = lead;
     const learned = blind ? {} : reportsOf(state, lead);
-    const available = learned.timing ? events.filter(item => item.day <= state.day && offer.signals.includes(item.kind)) : [];
+    const available = learned.timing ? events.filter(item => item.day <= state.day && matchesOffer(item, state.offer, state.day)) : [];
     // Date-of-knowledge differs from the reported date. A released bulletin never affects a past campaign.
     const timedSignals = available.map(item => ({ kind: item.kind, age: item.age, since: Math.max(item.day, learned.timing), strength: recencyWeights[item.kind] }));
     const evidence = timedSignals.map(item => ({ kind: item.kind, age: item.age + state.day - 1 }));
@@ -114,7 +130,7 @@ export function explainLead(lead, state, profile) {
   const offer = offers[state.offer];
   const checked = reportsOf(state, lead);
   const available = lead.events.filter(item => item.day <= state.day);
-  const overlaps = item => offer.signals.includes(item.kind) && (!profile.trigger || profile.trigger === item.kind) && item.age + state.day - 1 <= 90;
+  const overlaps = item => matchesOffer(item, state.offer, state.day) && (!profile.trigger || profile.trigger === item.kind) && item.age + state.day - 1 <= 90;
   const relevance = item => recencyWeights[item.kind] * (1 - (item.age + state.day - 1) / 90);
   const relevant = available.filter(overlaps).sort((a, b) => relevance(b) - relevance(a))[0];
   const caution = available.find(item => item.kind === 'contraction' || item.kind === 'intent');

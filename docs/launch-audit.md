@@ -1,4 +1,17 @@
-# Launch audit · v0.5
+# Launch and judging audit · v0.8
+
+The official rules put eligibility before scoring. Verify registration by December 2, 2026 at 11:59 p.m. Eastern, timely posting, ownership and third-party permissions, compliance with ZoomInfo’s license and AI Acceptable Use Policy, and content eligibility. Submit the public LinkedIn or X demo and entry form by December 13, 2026 at 11:59 p.m. Eastern. Judging is expected December 14–17. [Official contest rules](https://www.zoominfo.com/builder-contest-rules).
+
+| Official criterion | Points | v0.8 evidence to show | Limitation to keep explicit |
+| --- | ---: | --- | --- |
+| ZoomInfo data integration | 25 | The authorized Commercial Brief produces a supported market, offer, test price, and first campaign by joining ZoomInfo firmographics, known corporate groups, funding and hiring developments, Scoops, retained positive stack coverage, and inferred buying roles. Withholding commercial evidence holds the launch on the same map. | The current account did not supply usable intent. Show actual licensed evidence only under approved display terms. |
+| Creativity & originality | 25 | A founder tries an evidence-led New York market entry on real NYC and MTA geometry. A first campaign carries forward into a cash-constrained sales and delivery simulation. | Label local sample coverage and distinguish scenario events from dated commercial developments. |
+| Real-world usefulness | 25 | A founder can choose which buyer problem to validate, a pilot scope and first channel, and what would justify spend or a delivery hire. Planning Studio can carry those hypotheses into a priced, dated plan. | Prices, close rates, contract values, and receipts are simulated. Verify buyer authority, local scope, and readiness with the account. |
+| Execution & demo | 25 | The same public sample runs without a live provider dependency. Show the evidence switch, a different market or offer, then one action and how pricing reaches the cash ledger. | Independent judge access to licensed material requires confirmed rights and an account entitlement that lasts through judging. |
+
+The first tie-breaker is **ZoomInfo data integration**. If still tied, **Creativity & originality** decides. [Official contest rules, Section 7](https://www.zoominfo.com/builder-contest-rules).
+
+## Earlier launch checks
 
 | Area | Finding | Change and verification |
 | --- | --- | --- |
@@ -13,9 +26,4 @@
 | Security and privacy | A regular loopback visit attempted to load the private route, and private scope depended on the browser fetch-site header for cross-origin reads. | Require a private URL opt-in and loopback host. Reject other origins even when the fetch-site header is absent. Browser checks cover public 404s, private file isolation, and cross-origin rejection. Provider credentials and records remain outside the deployment artifact. |
 | Provenance | Geographic counts and market assumptions could look equally authoritative on first contact. | The opening labels the public companies as fictional. Map annotations identify real MTA entries and their date. Debriefs label sampled and expected pipeline. Private coverage is an exact HQ ZIP sample, with unknown buyers and signals left unknown. |
 
-## Contest priorities
-
-- **ZoomInfo integration.** Record an approved example of the host constraint changing the plan. Use the repeatable local check for verification. Standalone OAuth and licensed display approval are the main remaining blockers.
-- **Creativity.** Start with the real-world inspiration for the subway decision, then show that the product also handles an executive dinner, buyer evidence, and an event conflict.
-- **Usefulness.** Show the costs, CRM history and next-step playbook in the same workflow. A measured pilot remains the next opportunity to validate the assumptions.
-- **Execution.** Keep the cut under five minutes. The public guide supports independent play and the script can fall back to public fixtures. [Walkthrough and script](contest-demo.md).
+[Walkthrough and recording script](contest-demo.md) · [Authorized evidence and licensing runbook](commercial-brief.md)

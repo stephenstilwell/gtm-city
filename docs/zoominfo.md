@@ -2,6 +2,8 @@
 
 GTM City consumes ZoomInfo company and signal evidence in the private mode. Codex’s connected ZoomInfo app supplies an authenticated MCP session for ingest during development. A standalone Standard App uses its own ZoomInfo client credentials and API permissions. [MCP authorization](https://docs.gtm.ai/docs/connect-to-zoominfo-mcp), [Standard App](https://docs.gtm.ai/docs/standard-app), [client credentials](https://docs.gtm.ai/docs/client-credentials-flow).
 
+The [v0.8 Commercial Brief](commercial-brief.md) joins dated funding and hiring, Scoops, account hierarchy, contact-title role coverage, and positive technology evidence into launch decisions. It documents the tested authenticated path, hosted OAuth requirements, unresolved intent entitlement, and the post-contest permissions questions. The inventory below records earlier capture iterations.
+
 ## Capability inventory
 
 | MCP capabilities inspected | Potential role |
