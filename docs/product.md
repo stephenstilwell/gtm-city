@@ -66,17 +66,19 @@ Civilization VII’s map lenses expose one decision at a time on a common geogra
 
 ArcGIS Business Analyst’s suitability analysis makes the input criteria visible when sites are ranked. GTM City applies that idea by tying each opportunity to a target profile, evidence and timing. MapLibre can extrude buildings from WebGL vector tiles. For the bounded area, the pitched Canvas view can ship a smaller local data snapshot. It combines actual NYC building outlines and scaled roof heights with colored data columns for account, trigger, transit or event counts. [ArcGIS suitability analysis](https://doc.esri.com/en/arcgis-business-analyst/latest/web/suitability-analysis.html), [MapLibre 3D example](https://maplibre.org/maplibre-gl-js/docs/examples/display-buildings-in-3d/), [NYC building footprints](https://data.cityofnewyork.us/d/5zhs-2jue).
 
+Into the Breach shows the pressure on the board before the player commits. The Founder’s Table exposes the rival summit before a dinner is booked. Civilization VII uses an opening sequence to teach a few central choices. The Field Guide introduces spend and timing in Midtown before opening the full set of tools. ArcGIS Business Analyst pairs suitability rankings with per-criterion panels. The debrief applies that structure by connecting the outcome to spend, reach, and follow-up. [Into the Breach design postmortem](https://media.gdcvault.com/gdc2019/presentations/Into%20the%20Breach%20Postmortem%20Final.pdf#page=14), [Civilization VII getting started](https://www.youtube.com/watch?v=lA-Rqq73lj4), [ArcGIS results pane](https://doc.esri.com/en/arcgis-business-analyst/latest/web/understand-the-results-pane.html).
+
 ## Model review
 
 These checks use the fictional cohort and pinned MTA inputs. They evaluate the mechanics and their sensitivity to assumptions.
 
 | $8K challenge | Expected pipeline | Modeled reach |
 | --- | ---: | ---: |
-| Subway takeover with the default assumptions | $114K | 155 accounts |
-| Event pop-up then account sprint with the default assumptions | $550K | 72 accounts |
-| Same $8K plan with the sprint before the pop-up | $429K | — |
+| Subway takeover with the default assumptions | $124K | 168 accounts |
+| Event pop-up then account sprint with the default assumptions | $575K | 72 accounts |
+| Same $8K plan with the sprint before the pop-up | $232K | 58 accounts |
 | Same $8K plan with both campaigns in the last wave | $130K | — |
-| Subway, at 200% channel effectiveness in a weak-partner case | $228K | 155 accounts |
-| Partner and sprint, both at 35% effectiveness in that case | $188K | 72 accounts |
+| Subway, at 200% channel effectiveness in a weak-partner case | $248K | 168 accounts |
+| Partner and sprint, both at 35% effectiveness in that case | $197K | 72 accounts |
 
 The modeled broad-reach strategy can cover more accounts. Revenue efficiency depends on conversion assumptions and correct scheduling. The test suite independently checks probability mass, one-opportunity-per-company deduplication, deterministic replay, elapsed spend, and rank reversal. Conversion coefficients and event attendance have yet to be calibrated against an actual campaign.

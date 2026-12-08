@@ -3,6 +3,7 @@
 | Input | Provenance | Use |
 | --- | --- | --- |
 | Shoreline-clipped land | [NYC Borough Boundaries](https://data.cityofnewyork.us/d/gthc-hcne) | Public simplified borough land shapes. |
+| Opening photograph | [Brooklyn Bridge by Bpp88520, CC0](https://commons.wikimedia.org/wiki/File:NY_brooklyn_bridge.png) | Compressed 1280-pixel photograph for the Field Guide. Used as visual context. |
 | Official mapped street centerlines | [NYC Planning Digital City Map](https://services5.arcgis.com/GfwWNkhOj9bNBqoJ/ArcGIS/rest/services/DCM_Street_Center_Line/FeatureServer) | Public linework inside the playable bounds. Mapped streets may include unbuilt streets. |
 | Subway station complexes | [MTA Stations and Complexes](https://data.ny.gov/d/5f5g-n3cz) | Public names, routes and locations. |
 | Subway service lines | [MTA Subway Service Lines](https://catalog.data.gov/dataset/mta-subway-service-lines) | Public service geometry on the transit lens. Lines show service geography, without modeling station-to-station travel or rider jobs. |

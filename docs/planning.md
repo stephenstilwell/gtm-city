@@ -1,6 +1,6 @@
 # Founder planning
 
-Choose **My launch plan**. Describe the offer, buyer, objective, launch date, budget, contract value, and qualified pipeline target. Set a hard limit on team launches in each of the four waves. Replace the default channel costs with written quotes or all-in estimates and set buyer seats after accounting for hosts. The brief, planned moves, and model settings are saved in this browser. Imported account and outcomes data last for the current tab session. Founder plans have no public challenge link.
+Choose **My launch plan**. Describe the offer, buyer, objective, launch date, budget, contract value, and qualified pipeline target. Set a hard limit on team launches in each of the four waves. Replace default channel costs with written quotes or all-in estimates and set buyer seats after accounting for hosts. If a co-host requires a known role before seating, select **Require buyer-role evidence for dinner seats** under campaign costs. The brief, planned moves, and model settings are saved in this browser. Imported account and outcomes data last for the current tab session. Founder plans have no public challenge link.
 
 ## Build the account cohort
 
@@ -17,7 +17,7 @@ fidi,A103,finance,large,,leadership,20,economic
 
 | Field | Accepted values |
 | --- | --- |
-| `district` | `midtown`, `hudson`, `flatiron`, `fidi`, `dumbo`, `lic` |
+| `district` | `midtown`, `hudson`, `flatiron`, `fidi`, `dumbo`, `lic`, `soho`, `downtown` |
 | `account_key` | Opaque account identifier, up to 42 letters, numbers, underscores, or hyphens |
 | `sector` | `software`, `finance`, `enterprise`, `other` |
 | `size` | `small` (under 100), `mid` (100–499), `large` (500+), `unknown` |
@@ -30,7 +30,7 @@ Keep names, emails, and phone numbers out of the import. Repeated keys can span 
 
 ### Authorized ZoomInfo workflow
 
-1. Download the cohort request. It carries the founder’s criteria, the six HQ ZIP anchors, the suggested filters, and a four-row per-district cap. Resolve ambiguous industry labels in Lookup. Estimate coverage with non-redeemed Company Search before requesting exact HQ ZIP and company details. Review available credits and capture only the fields you need.
+1. Download the cohort request. It carries the founder’s criteria, eight HQ ZIP anchors, suggested filters, and a four-row per-district cap. Resolve ambiguous industry labels in Lookup. Estimate coverage with non-redeemed Company Search before requesting exact HQ ZIP and company details. Review available credits and capture only the fields you need.
 2. Build the verified ZIP-based snapshot using the [ZoomInfo runbook](zoominfo.md). Enrich selected IDs with parent fields where available. Use a targeted Search Scoops or Company Signals request for relevant trigger types and confirm the relevance of actual records before using them in planning. Verified ZIPs describe headquarters locations. They do not establish where a decision-maker works.
 3. Optionally capture a small, non-redeemed `search_contacts` preview for those IDs, requesting job title and company ID. Minimize the local file to `attributes.company.id` (or `attributes.zoominfoCompanyId`) and `attributes.jobTitle`. The importer infers broad role buckets by title text and stores those buckets only. Role coverage describes the preview sample, and authority needs confirmation. A missing bucket can reflect limited sampling. `get_recommended_contacts` and `find_similar_companies` were also exercised as possible ways to review buying roles and expand a cohort.
 4. Run the private preview, then choose **Use local ZoomInfo snapshot** in the founder cohort dialog. Trigger ages advance from the snapshot date to a future launch date. A snapshot captured later than a proposed launch is suitable for rehearsal only. Role, firmographic, and ownership data remain as captured.
@@ -56,7 +56,7 @@ dinner,60,8,2,12600
 sprint,90,6,1,5000
 ```
 
-Channels are `subway`, `partner`, `dinner`, and `sprint`. Reported qualified-rate bounds use the Wilson 95% interval for a binomial proportion. The suggested multiplier is `(qualified + 30 × cold rate) / (reached + 30) / cold rate`, rounded and capped at 250%. Applying it explicitly updates the channel setting. The prior weight and conversion mapping are modeling assumptions. Small samples, concurrent channels, sales cycles, and selection effects can limit transferability. Closed-won counts and past spend stay in the observed evidence section. The app does not estimate realized revenue from those counts. [NIST proportion intervals](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm).
+Channels are `subway`, `partner`, `dinner`, and `sprint`. Reported qualified-rate bounds use the Wilson 95% interval for a binomial proportion. The suggested channel multiplier is `(qualified + 30 × cold rate) / (reached + 30) / cold rate / overall multiplier`, expressed as a percentage and capped at 250%. Applying it explicitly updates the channel setting. The prior weight and conversion mapping are modeling assumptions. Small samples, concurrent channels, sales cycles, and selection effects can limit transferability. Closed-won counts and past spend stay in the observed evidence section. [NIST proportion intervals](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm).
 
 ## Compare evidence and adapt the schedule
 

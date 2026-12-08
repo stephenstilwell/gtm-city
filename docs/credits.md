@@ -21,6 +21,10 @@ Participant-provided opening limits are **2,500 data credits** and **5,000 AI cr
 | 2026-12-07 | Local and public app | Strategy search, playbook preparation, and challenge sharing | Zero ZoomInfo or AI requests. |
 | 2026-12-07 | ZoomInfo MCP | Role lookup and 25-row non-redeemed contact preview for three known company IDs | One lookup and one preview. No documented data credit charge. Two accounts matched the supported title-to-role buckets in the compiled cohort. |
 | 2026-12-07 | ZoomInfo MCP | Recommended contacts for one account and lookalike search for one seed | Three recommendations and four company suggestions. No documented data or AI credit charge for these preview calls. No contact enrichment, signal refresh, or commercial records added to the public demo. |
+| 2026-12-07 | ZoomInfo MCP | Two taxonomy lookups and four non-redeemed company previews for SoHo, Downtown Brooklyn, FiDi and Hudson Yards | 12 preview rows. These calls have no documented credit charge. |
+| 2026-12-07 | ZoomInfo MCP | Exact HQ and hierarchy verification on 12 selected companies | Two batches of six and one structured-capture retry of the same IDs. All 12 matched their requested ZIP. Up to one credit per newly managed company. Billing for this capture is unconfirmed. |
+| 2026-12-07 | ZoomInfo MCP | Four successful non-redeemed executive contact previews, after rejected job-function filter attempts | 53 preview rows for nine companies. Retained title-derived role buckets only in the compiled cohort. Eight accounts have role evidence across the combined sample. No contact enrichment or AI-action calls. |
+| 2026-12-07 | Local | Eight-district replay and decision check | Zero additional provider requests. |
 
 Search before enriching. Run narrow account-level checks. The REST command makes one OAuth exchange and up to 30 company search requests, with no paid enrichment and no automatic retry. The public app makes zero ZoomInfo or AI calls.
 

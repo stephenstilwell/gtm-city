@@ -28,11 +28,27 @@ npm run data:zoominfo -- --hq --mcp .local/nyc-companies.json --signals .local/n
 npm run dev -- --private
 ```
 
-The importer recognizes Search Companies and Enrich Companies envelopes and optional Company Signals and Search Scoops responses. It joins by provider company ID, accepts only ZIPs assigned to the six anchors, then keeps broad sector, size band, normalized trigger age and kind, and a local account alias. Unsupported Scoops and dates outside the 90-day window are discarded. A missing trigger can mean incomplete coverage. The verification run imported **27 accounts**, with **five recognized recent triggers**. In the simulator, a target-profile filter changes the eligible cohort and the signal-blind comparison isolates how trigger evidence contributes to the same campaign plan.
+The importer recognizes Search Companies and Enrich Companies envelopes and optional Company Signals and Search Scoops responses. It joins by provider company ID, accepts only mapped ZIPs, then keeps broad sector, size band, normalized trigger age and kind, and a local account alias. Unsupported Scoops and dates outside the 90-day window are discarded. A missing trigger can mean incomplete coverage. The original verification run imported 27 accounts with five recognized recent triggers. In the simulator, a target-profile filter changes the eligible cohort and the signal-blind comparison isolates how trigger evidence contributes to the same campaign plan.
+
+## Expand the authorized cohort
+
+The v0.5 verification added SoHo (`10012`) and the Atlantic Terminal corridor (`11217`) and increased finance and business services coverage in two existing anchors. The complete local replay has 39 matched companies and eight with at least one inferred buyer role. The filter windows produce a small, nonrepresentative sample.
+
+1. Use Lookup to confirm `finance`, `software.finance`, `bizservice`, `software`, state `usa.newyork`, and metro `usa.newyork.newyork`.
+2. Use non-redeemed Company Search with HQ scope, 20–2,000 employees, primary industries, three rows per ZIP, and active companies. For `10012` use finance, financial software, and business services. For `11217` use business services, software, and finance. For `10038` use finance and financial software. For `10001` add business services to those two.
+3. Enrich only the selected IDs in batches of up to ten. Request names and websites for the optional private index, exact HQ ZIP, primary industry code, employee count, and available parent fields. Exclude any out-of-ZIP results. Save the minimized official data shape locally.
+4. Request non-redeemed contact previews in small company-ID groups with C-level or VP-level seniority. Capture only the company ID and job title. Classify the title into a broad role and retain the derived role in the private snapshot. Missing role evidence can reflect the sample or classifier coverage.
+
+```sh
+npm run data:zoominfo -- --hq --mcp .local/nyc-companies.json --mcp .local/expansion.json --signals .local/nyc-signals.json --scoops .local/nyc-scoops.json --contacts .local/roles.json --guest-index
+npm run demo:zoominfo
+```
+
+Repeat `--mcp` and `--contacts` to join additional authorized captures. Omit optional inputs when you lack that evidence. The local decision check reports whether the signal-sensitive plan differs and how a host requirement for a known budget-owner role changes the recommended dinner schedule. [Decision check and recording script](contest-demo.md).
 
 ## Prepare a cohort
 
-Create `.local/cohort.json` with user-selected domains and district assignments. Assignments express where you intend to work the account or have verified a relevant office. Use 1–30 rows per import. Supported IDs are `midtown`, `hudson`, `flatiron`, `fidi`, `dumbo`, and `lic`.
+Create `.local/cohort.json` with user-selected domains and district assignments. Assignments express where you intend to work the account or have verified a relevant office. Use 1–30 rows per import. Supported IDs are `midtown`, `hudson`, `flatiron`, `fidi`, `dumbo`, `lic`, `soho`, and `downtown`.
 
 ```json
 {

@@ -2,7 +2,7 @@
 
 ## Runtime
 
-The public app is native HTML, CSS and ES modules. Canvas draws simplified land, streets, MTA service lines and stations from local snapshots. The pitched projection draws extruded public building footprints with scaled roof heights. Colored district columns show the selected lens metric. HTML map markers, a district selector, and a daily replay slider handle interactions. The browser keeps campaign choices, target profile, assumptions and replay seed per challenge in local storage. The simulation is a pure function shared by the app and Node tests.
+The public app is native HTML, CSS and ES modules. Canvas draws simplified land, streets, MTA service lines and stations from local snapshots. The pitched projection draws extruded public building footprints with scaled roof heights. A cached Canvas layer holds the static geometry between camera changes. Colored district columns show the selected lens metric. HTML map markers, a district selector, and a daily replay slider handle interactions. The browser keeps campaign choices, target profile, assumptions and replay seed per challenge in local storage. The Field Guide uses temporary campaign state and the same simulation before restoring the workspace. The simulation is a pure function shared by the app and Node tests.
 
 The public site runs from a static host with `public/` as the document root. The development server binds to loopback. With an explicit private flag it can read the pre-generated local snapshot. The public artifacts contain no private account data, API keys or live provider calls.
 
