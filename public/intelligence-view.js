@@ -5,7 +5,7 @@ import { explainLead, investigationCosts, nextIntelligenceDay, offers, pointBudg
 const districtName = id => districts.find(item => item.id === id)?.name;
 const dateLabel = item => item.date || `Day ${item.day}`;
 
-export function intelligenceDesk({ raw, leads, state, profile, district, selected }) {
+export function intelligenceDesk({ raw, leads, state, profile, district, selected, founderRun = false }) {
   const offer = offers[state.offer];
   const next = nextIntelligenceDay(leads, state.day);
   const local = leads.filter(lead => lead.district === district);
@@ -19,10 +19,10 @@ export function intelligenceDesk({ raw, leads, state, profile, district, selecte
   return `<div class="intel-toolbar"><div class="intel-budget"><span>Research budget</span><strong>${state.points}<small> / ${pointBudget} points</small></strong></div>
     <div class="intel-period"><span>${raw.source === 'zoominfo' ? 'Authorized ZoomInfo capture' : 'Fictional business developments'}</span>
       <strong>Intelligence day ${state.day}</strong>${raw.source === 'zoominfo' ? `<span>Captured ${text(raw.capturedAt?.slice(0, 10) || 'date unavailable')}</span>` : ''}</div>
-    ${Number.isFinite(next) ? `<button class="secondary" data-intel="advance">Advance to day ${next} →</button>` : ''}</div>
-    <p class="dialog-intro intel-intro">Check company fit for free. Spend simulated points on timing or buyer roles. Advancing the day commits earlier waves.</p>
+    ${!founderRun && Number.isFinite(next) ? `<button class="secondary" data-intel="advance">Advance to day ${next} →</button>` : ''}</div>
+    <p class="dialog-intro intel-intro">Check company fit for free. Spend simulated points on timing or buyer roles. ${founderRun ? 'Your six points last the full run.' : 'Advancing the day commits earlier waves.'}</p>
     <div class="input-grid intel-selects">
-      <label>Your offer<select id="intel-offer">${Object.entries(offers).map(([key, row]) => `<option value="${key}"${key === state.offer ? ' selected' : ''}>${row.name}</option>`).join('')}</select></label>
+      <label>Your offer<select id="intel-offer"${founderRun ? ' disabled' : ''}>${Object.entries(offers).map(([key, row]) => `<option value="${key}"${key === state.offer ? ' selected' : ''}>${row.name}</option>`).join('')}</select></label>
       <label>Scout a district<select id="intel-district">${districts.map(row => `<option value="${row.id}"${row.id === district ? ' selected' : ''}>${row.name}${counts.get(row.id) ? ` · ${counts.get(row.id)} on wire` : ''}</option>`).join('')}</select></label>
     </div>
     <div class="intel-board"><section class="intel-feed"><h3>${text(districtName(district))} wire</h3>
@@ -31,7 +31,7 @@ export function intelligenceDesk({ raw, leads, state, profile, district, selecte
         <span>${text(sectors[lead.account.sector])} · ${qualifyLead(lead, profile) ? 'Matches target' : 'Outside target'}</span></button>`).join('') || '<p>No dated development in this district for the available period. You can still scout the cohort.</p>'}
       <span class="intel-wire-count">${available.length} dated developments available across the city</span></section>
     <section class="intel-dossier">${current ? dossier(current, local, state, profile, offer, raw.source) : '<h3>No companies to scout</h3><p>The current capture has no companies assigned here.</p>'}</section></div>
-    <div class="dialog-actions intel-actions">${(state.day > 1 || state.reports.length) ? '<button class="utility" data-intel="reset">Start a new run</button>' : ''}<button class="primary" data-intel="compare">Compare next campaign</button></div>`;
+    <div class="dialog-actions intel-actions">${(!founderRun && (state.day > 1 || state.reports.length)) ? '<button class="utility" data-intel="reset">Start a new run</button>' : ''}<button class="primary" data-intel="compare">${founderRun ? 'Compare this week' : 'Compare next campaign'}</button></div>`;
 }
 
 function dossier(lead, local, state, profile, offer, source) {

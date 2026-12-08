@@ -1,0 +1,92 @@
+.run-briefing[hidden], .run-commit[hidden] { display: none; }
+.run-briefing { position: relative; isolation: isolate; min-height: 465px; margin-top: 24px; overflow: hidden; display: grid; align-items: center; border: 1px solid #63523d; border-radius: 11px; background: #151a1b; }
+.run-brief-art { position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #111718 13%, #111718ed 34%, #11171871 64%, #11171829), url('./data/brooklyn-bridge.jpg') right 46% / 78% auto no-repeat; }
+.run-brief-content { padding: clamp(20px, 5vw, 65px); max-width: 660px; }
+.run-eyebrow { margin: 0; font: 650 11px var(--mono); color: #ffc487; letter-spacing: .1em; text-transform: uppercase; }
+.run-briefing h1, .run-overview h1 { margin: 9px 0 12px; color: #f8efd9; font-size: clamp(50px, 7.8vw, 100px); font-weight: 790; letter-spacing: -.08em; line-height: .91; }
+.run-brief-content > p:not(.run-eyebrow) { max-width: 410px; line-height: 1.48; color: #ddd8ca; }
+.run-brief-content > small { display: block; margin-top: 12px; color: #c0b7a9; font: 11px/1.4 var(--mono); }
+#run-start { max-width: 475px; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); }
+#run-start select { font-size: 13px; }
+#run-start button { grid-column: 1 / -1; justify-self: start; min-height: 38px; }
+.topbar a.utility, .dialog-actions a { text-decoration: none; }
+.topbar a.utility { white-space: nowrap; }
+.run-overview { display: grid; grid-template-columns: 1fr 1.22fr; align-items: end; gap: 17px; padding-top: 25px; }
+.run-overview h1 { font-size: clamp(36px, 4.5vw, 68px); }
+.run-overview p:last-child { margin: 0; max-width: 490px; font-size: 14px; color: var(--muted); line-height: 1.45; }
+.run-scores { display: grid; grid-template-columns: 1fr 1fr .9fr; gap: 7px; }
+.run-scores .score:first-child { border-color: #657055; background: #242e26; }
+.run-scores .score:first-child strong { color: #bfdfac; }
+.run-route { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin: 18px 0 10px; }
+.run-stop { display: grid; gap: 5px; padding: 9px 10px; border: 1px solid #313c41; border-radius: 5px; background: #1a2227; text-align: left; color: #c7ccd1; }
+.run-stop-current { background: #352b20; border-color: #9c7549; color: #ffe0ae; }
+.run-stop-past { border-color: #4d684d; }
+.run-stop-past:hover { border-color: #9ab287; color: #f4f7ec; }
+.run-stop span { font: 10px var(--mono); text-transform: uppercase; }
+.run-stop strong { font-size: 12px; }
+.run-toolbar, .run-commit { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 9px 11px; border: 1px solid #3b4945; border-radius: 6px; background: #1d2929; }
+.run-toolbar { margin-bottom: 9px; }
+.run-toolbar strong, .run-toolbar span, .run-commit strong, .run-commit span { display: block; }
+.run-toolbar strong, .run-commit strong { font-size: 13px; }
+.run-toolbar span, .run-commit span { margin-top: 4px; font-size: 11px; color: #bcc9be; }
+.run-workspace { grid-template-columns: minmax(0, 1fr) minmax(300px, 350px); }
+#run-map { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.run-workspace [data-map="pitch"] { font: 700 11px var(--mono); }
+.run-workspace [data-map="pitch"][aria-pressed="true"] { background: #443223; color: #ffce95; }
+.run-district-head, .run-placement, .run-choice { padding: 11px 12px; }
+.run-district-head label { display: grid; grid-template-columns: 1fr; gap: 5px; font-size: 11px; color: var(--muted); }
+.run-district-head select { min-width: 0; border: 1px solid #45545c; border-radius: 5px; padding: 6px; background: #131a22; color: var(--text); font-size: 17px; font-weight: 700; }
+.run-district-head p { margin: 5px 0; color: #b9c3c7; font-size: 11px; line-height: 1.35; }
+.run-district-head small { color: #acbbc1; font-size: 10px; }
+.run-district-head .run-fit { color: #f0d6b0; font: 11px var(--mono); }
+.run-event { background: #25313b; border-left: 2px solid #92a6ce; margin-top: 8px; padding: 6px 8px; }
+.run-event-conflict { background: #352e2a; border-left-color: #e68d83; }
+.run-event strong, .run-event span { display: block; }
+.run-event strong { font-size: 12px; }
+.run-event span { margin-top: 3px; font-size: 10px; color: #ced2d3; }
+.run-placement { display: grid; gap: 5px; border-top: 1px solid var(--line); }
+.run-placement h2 { font-size: 14px; margin: 0 0 3px; }
+.run-channel { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 8px; align-items: center; width: 100%; border: 1px solid #354450; border-radius: 5px; padding: 7px; background: #202830; text-align: left; }
+.run-channel:hover:not(:disabled), .run-channel[aria-pressed="true"] { background: #393022; border-color: #9a7045; }
+.run-channel:disabled { opacity: .58; }
+.run-channel i { width: 6px; height: 24px; background: var(--campaign-color); border-radius: 5px; }
+.run-channel strong { display: block; font-size: 12px; }
+.run-channel small, .run-choice small { display: block; color: var(--muted); font-size: 10px; }
+.run-channel > small { max-width: 70px; text-align: right; }
+.run-choice { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
+.run-choice strong { display: block; margin-bottom: 3px; font-size: 12px; }
+.run-choice button { white-space: normal; }
+.run-choice button:disabled { opacity: .6; }
+.run-estimate { margin: 0 12px 9px; color: #e9ba85; font: 10px/1.5 var(--mono); }
+.run-commit { margin-top: 9px; position: sticky; bottom: 8px; z-index: 4; border-color: #775e3c; background: #241e18f5; box-shadow: 0 3px 22px #0b0d10a8; }
+.run-commit .primary { min-height: 36px; }
+.run-opportunities { list-style: none; margin: 0; padding: 0; }
+.run-opportunities li, .run-cashflow > div { display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.run-opportunities strong, .run-opportunities small { display: block; }
+.run-opportunities strong { font-size: 13px; }
+.run-opportunities small { color: var(--muted); font-size: 10px; margin-top: 2px; }
+.run-opportunity-place { flex: 1 1 auto; }
+.run-cashflow { margin: 9px 0; font-size: 13px; }
+.run-cashflow dd { margin: 0; color: #f5d6ab; font: 700 13px var(--mono); }
+.run-cashflow > div:last-child { border-bottom-color: #685847; }
+.run-week-receipt { color: #e4c9aa; font: 11px/1.5 var(--mono); }
+@media (max-width: 850px) {
+  .run-overview, .run-workspace { grid-template-columns: 1fr; }
+  #run-district-panel { display: block; }
+}
+@media (max-width: 510px) {
+  .run-briefing { min-height: 465px; margin-top: 10px; align-items: end; }
+  .run-brief-art { background: linear-gradient(0deg, #111718 39%, #11171800), url('./data/brooklyn-bridge.jpg') top center / 100% auto no-repeat; }
+  .run-briefing h1 { font-size: 54px; }
+  #run-start { grid-template-columns: 1fr; gap: 7px; }
+  .run-brief-content { padding-bottom: 15px; }
+  .run-scores, .run-route { gap: 4px; }
+  .run-route { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .run-toolbar .command-actions { flex-wrap: wrap; }
+  #run-district-panel { order: -1; }
+  .run-commit { bottom: 3px; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .run-commit strong { font-size: 11px; }
+  .run-commit span { font-size: 10px; line-height: 1.35; }
+  .run-commit .command-actions { flex-wrap: wrap; justify-content: end; max-width: 125px; }
+  .run-opportunities li { flex-wrap: wrap; }
+}

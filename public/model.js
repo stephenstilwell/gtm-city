@@ -219,7 +219,7 @@ export function simulate(moves, assumptions, market, stationByDistrict = {}, opt
       if (rate === 0) continue;
       const touch = { group: options.ignoreHierarchy ? account.id : account.group ?? account.id, district, channel: channel.id, day, due, rate, priorityRate };
       if (inTarget) {
-        if (!summary) touches.push(touch);
+        if (!summary) touches.push(options.trackOpportunities ? { ...touch, account: account.id, warm: warmth > 0 } : touch);
         else if (due <= challenge.days) contribute(touch);
       }
       if (channel.id !== 'sprint') {
@@ -239,6 +239,7 @@ export function simulate(moves, assumptions, market, stationByDistrict = {}, opt
     pipeline: 0, moves: scheduled.filter(campaign => campaign.district === id).length,
   }]));
   const series = [{ day: 0, pipeline: 0, realized: 0, spent: 0, active: 0 }];
+  const opportunityEvents = options.trackOpportunities ? [] : null;
   let realized = 0;
   let cursor = 0;
   for (let day = 1; day <= challenge.days; day++) {
@@ -246,7 +247,11 @@ export function simulate(moves, assumptions, market, stationByDistrict = {}, opt
       const touch = touches[cursor];
       const { previous, increment, next } = contribute(touch);
       const draw = seededDraw(seed, touch.group);
-      if (draw >= previous && draw < next) realized += acv;
+      if (draw >= previous && draw < next) {
+        realized += acv;
+        opportunityEvents?.push({ group: touch.group, account: touch.account, district: touch.district,
+          channel: touch.channel, day, warm: touch.warm });
+      }
       districtResults[touch.district].pipeline += increment * acv;
     }
     const active = scheduled.filter(campaign => campaign.day <= day);
@@ -258,6 +263,7 @@ export function simulate(moves, assumptions, market, stationByDistrict = {}, opt
   return {
     ...series.at(-1), spent, remaining: budget - spent, opportunities, target, districtResults, series,
     campaigns: scheduled, overlap: Math.round(overlap * 10) / 10, unique: covered.size, audience: audience.size, qualifiedAudience: qualifiedExposure(),
+    ...(opportunityEvents ? { opportunityEvents } : {}),
     lower: distribution ? quantile(distribution, 0.1) * acv : null,
     upper: distribution ? quantile(distribution, 0.9) * acv : null,
     goalChance: distribution ? distribution.subarray(goal).reduce((sum, probability) => sum + probability, 0) : null,

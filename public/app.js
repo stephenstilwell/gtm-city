@@ -219,7 +219,7 @@ function renderPlanningRail() {
     const { state, raw } = intelligence;
     rail.innerHTML = `<div><strong>Living City · ${state.points} of ${pointBudget} research points</strong>
       <small>${raw.source === 'zoominfo' ? 'Authorized snapshot · Dated ZoomInfo coverage' : `Day ${state.day} · Fictional companies and developments`}</small></div>
-      <button class="primary" data-intel="desk">Open intelligence desk</button>`;
+      <div class="command-actions"><a class="secondary" href="./founder-run.html${raw.source === 'zoominfo' ? '?private' : ''}">Play the Founder Run</a><button class="primary" data-intel="desk">Open intelligence desk</button></div>`;
     return;
   }
   if (challengeId === 'table') {

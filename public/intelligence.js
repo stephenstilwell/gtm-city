@@ -134,7 +134,7 @@ export function nextIntelligenceDay(leads, day, challenge = challenges.living) {
   return Math.min(nextBulletin(leads, day), ...phaseStarts(challenge).filter(start => start > day));
 }
 
-export function compareCityMoves({ raw, leads, state, profile, moves, assumptions, challenge, stations = {} }) {
+export function compareCityMoves({ raw, leads, state, profile, moves, assumptions, challenge, stations = {}, onlyWave }) {
   const candidates = [];
   const windows = phaseStarts(challenge);
   const locked = validMoves(moves, assumptions.budget, challenge);
@@ -149,7 +149,7 @@ export function compareCityMoves({ raw, leads, state, profile, moves, assumption
   for (const district of districts) {
     if (!active.districts[district.id].count && !challenge.events.some(event => event.district === district.id && event.guestRate && !event.competing)) continue;
     for (const channel of channels) for (const [i, day] of windows.entries()) {
-      if (day < state.day || day + channel.lag > challenge.days || !assumptions[channel.id]) continue;
+      if ((onlyWave && i + 1 !== onlyWave) || day < state.day || day + channel.lag > challenge.days || !assumptions[channel.id]) continue;
       const move = [district.id, channel.id, i + 1];
       const plan = [...locked, move];
       if (validMoves(plan, assumptions.budget, challenge).length !== plan.length) continue;

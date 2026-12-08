@@ -13,6 +13,7 @@ export function openingView() {
       <div class="guide-actions">
         <button class="primary" data-guide="start">Make your first move <span aria-hidden="true">→</span></button>
         <button class="guide-link" data-guide="dismiss">Explore the map</button>
+        <a class="guide-link" href="./founder-run.html">Play the Founder Run</a>
       </div>
       <p class="intro-disclosure">Real NYC map · Fictional companies · Simulated outcomes</p>
     </div><span class="intro-location">East River · Brooklyn Bridge</span>`;

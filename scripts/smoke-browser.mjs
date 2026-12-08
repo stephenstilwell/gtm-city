@@ -411,12 +411,82 @@ async function run() {
   await click('[data-close]');
   await click('[data-guide="exit"]');
   assert.equal(await evaluate("document.querySelector('#challenge-select').value"), 'founder');
+
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 980, deviceScaleFactor: 1, mobile: false });
+  await cdp('Page.navigate', { url: siteFile('founder-run.html').href });
+  await until(() => evaluate("document.querySelector('#run-start button')?.disabled === false"), 'founder run ready');
+  await capture('founder-run-opening');
+  await click('#run-start button');
+  assert.match(await evaluate("document.querySelector('.run-scores').textContent"), /Cash in bank\$25,000/);
+  await click('[data-run="close-week"]');
+  assert.equal(await evaluate("document.querySelector('#run-dialog-title').textContent"), 'Close a quiet week?');
+  await click('#run-dialog [aria-label="Close dialog"]');
+  await click('[data-run="research"]');
+  await click('[data-intel="timing"]');
+  assert.match(await evaluate("document.querySelector('.intel-budget').textContent"), /4 \/ 6/);
+  assert.match(await evaluate("document.querySelector('.intel-result h4').textContent"), /Timing needs more evidence/);
+  await click('[data-intel="compare"]');
+  assert.match(await evaluate("document.querySelector('.intel-comparison').textContent"), /Partner pop-up · Midtown West/);
+  await click('[data-intel="load"]');
+  assert.match(await evaluate("document.querySelector('#run-commit').textContent"), /1 \/ 2 actions/);
+  await capture('founder-run-week');
+  const closeWeek = () => click('[data-run="close-week"]');
+  const dismissRunDialog = () => click('#run-dialog [aria-label="Close dialog"]');
+  await closeWeek();
+  assert.match(await evaluate("document.querySelector('#run-dialog').textContent"), /5 new qualified opportunities/);
+  await dismissRunDialog();
+  await click('[data-run="pipeline"]');
+  await click('[data-run="check-path"]');
+  assert.match(await evaluate("document.querySelector('#run-dialog-title').textContent"), /Intelligence desk/);
+  await dismissRunDialog();
+  await click('[data-run="pipeline"]');
+  await click('[data-run="follow"]');
+  await click('[data-channel="dinner"]');
+  assert.equal(await evaluate("document.querySelector('[data-channel=subway]').disabled"), true);
+  await closeWeek();
+  assert.match(await evaluate("document.querySelector('.run-week-receipt').textContent"), /2 contracts won.*\$72,000 booked/);
+  assert.match(await evaluate("document.querySelector('.run-cashflow').textContent"), /Cash collected\+\$0/);
+  await dismissRunDialog();
+  await cdp('Page.reload');
+  await until(() => evaluate("document.querySelector('#run-header').textContent.includes('Week 3 of 4')"), 'saved founder run restored');
+  assert.match(await evaluate("document.querySelector('.run-scores').textContent"), /\$18,000 first invoices pending/);
+  await click('[data-run="pipeline"]');
+  await click('[data-run="follow"]');
+  await click('[data-channel="partner"]');
+  await closeWeek();
+  assert.match(await evaluate("document.querySelector('.run-cashflow').textContent"), /Cash collected\+\$18,000/);
+  await capture('founder-run-collections');
+  await dismissRunDialog();
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await evaluate('window.scrollTo(0, 0)');
+  await until(() => evaluate('innerWidth === 390 && document.documentElement.scrollWidth === 390'), 'founder run mobile layout');
+  await capture('founder-run-mobile');
+  await click('[data-run="pipeline"]');
+  await click('[data-run="follow"]');
+  await click('[data-channel="sprint"]');
+  await closeWeek();
+  await click('#run-dialog [data-run="summary"]');
+  assert.match(await evaluate("document.querySelector('#run-dialog').textContent"), /You built a foothold/);
+  await capture('founder-run-finale');
+  await dismissRunDialog();
+
+  if (privateMode) {
+    await cdp('Page.navigate', { url: siteFile('founder-run.html?private').href });
+    await until(() => evaluate("document.querySelector('#run-briefing').textContent.includes('Private ZoomInfo capture')"), 'private Founder Run');
+    await click('#run-start button');
+    assert.match(await evaluate("document.querySelector('.run-toolbar').textContent"), /Private ZoomInfo snapshot/);
+    await click('[data-run="research"]');
+    assert.match(await evaluate("document.querySelector('.intel-period').textContent"), /Authorized ZoomInfo capture/);
+    await click('[data-intel="timing"]');
+    assert.equal(await evaluate("JSON.parse(localStorage.getItem('gtm-city.founder-run.v1')).history.length"), 4);
+    await dismissRunDialog();
+  }
   assert.deepEqual(errors, []);
-  console.log('Browser smoke passed for Living City, the field guide, map, optimizer, founder planning, exports, and mobile.');
+  console.log('Browser smoke passed for the Founder Run, Living City, field guide, map, optimizer, founder planning, exports, and mobile.');
 }
 
 try {
-  await Promise.race([run(), delay(55000, undefined, { ref: false }).then(() => { throw new Error('Browser smoke timed out'); })]);
+  await Promise.race([run(), delay(65000, undefined, { ref: false }).then(() => { throw new Error('Browser smoke timed out'); })]);
 } finally {
   socket?.close();
   for (const child of children.reverse()) child.kill();

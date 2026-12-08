@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101318">
+  <meta name="description" content="Bootstrap a business in New York in 28 simulated days.">
+  <title>The Founder Run · GTM City</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./founder-run.css">
+  <script type="module" src="./founder-run.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#founder-main">Skip to the Founder Run</a>
+  <header class="topbar">
+    <div class="shell topbar-content">
+      <a class="brand" href="./"><img src="./mark.svg" width="34" height="34" alt=""><span>GTM CITY</span></a>
+      <span class="top-divider"></span><span class="top-location">THE FOUNDER RUN</span>
+      <nav aria-label="Workspace"><a class="utility" href="./">Planning studio</a><a class="utility" href="./?tour=1">Field guide</a></nav>
+    </div>
+  </header>
+  <main class="shell" id="founder-main" tabindex="-1">
+    <section id="run-briefing" class="run-briefing" aria-labelledby="run-title"></section>
+    <div id="run-workspace" hidden>
+      <section id="run-header" aria-labelledby="run-title"></section>
+      <section class="workspace run-workspace" aria-label="Weekly campaign choices">
+        <div class="map-panel" aria-label="Interactive New York City market map">
+          <canvas id="run-map" aria-hidden="true"></canvas><div class="map-markers" id="run-markers"></div>
+          <div class="map-controls" aria-label="Map layers"><button data-layer="accounts" aria-pressed="true">Account fit</button><button data-layer="signals">Signals</button><button data-layer="events">Events</button><button data-layer="transit">Transit</button></div>
+          <div class="map-navigation" aria-label="Map navigation"><button data-map="pitch" aria-label="Toggle pitched map" aria-pressed="false">3D</button><button data-map="in" aria-label="Zoom in">+</button><button data-map="out" aria-label="Zoom out">−</button><button data-map="reset" aria-label="Reset map view">↺</button></div>
+          <p id="run-map-error" class="map-error" hidden>Use the district selector while geography is unavailable.</p>
+          <div id="run-map-legend" class="map-legend"></div>
+          <a class="map-attribution" href="https://opendata.cityofnewyork.us/" target="_blank" rel="noreferrer">NYC Open Data</a>
+        </div>
+        <aside id="run-district-panel" class="district-panel" aria-label="District evidence and campaign actions"></aside>
+      </section>
+      <section id="run-commit" class="run-commit" aria-label="Close the current week"></section>
+    </div>
+    <footer><span>GTM CITY <b> / </b> THE FOUNDER RUN</span><span id="run-status" role="status"></span><button class="utility" data-run="model">Data and assumptions</button></footer>
+  </main>
+  <dialog id="run-dialog" aria-labelledby="run-dialog-title"></dialog>
+</body>
+</html>
