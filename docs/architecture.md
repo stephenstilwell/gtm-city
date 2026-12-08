@@ -29,6 +29,8 @@ A 32-bit seeded hash provides one uniform draw per buying group or company. When
 
 The results depend on the scenario rates, event attendance model, and the independent-outcome assumption across companies. The Evidence Lab holds the schedule fixed while varying firmographic qualification, known-parent treatment, trigger response, or account order. Forecasts use an editable conversion input. Imported CRM outcomes remain visible separately from those forecasts. Shared event risk, correlated responses, observed sales-cycle timing, and buyer travel are outside the model. [Founder planning methods](planning.md).
 
+The Living City joins dated entries by aliased account. It gates campaign knowledge at the later of the bulletin day and investigation day, while reported age drives decay. The next-campaign comparison scores the full feasible single-move set over the same already planned campaigns. Committed waves stay closed after the intelligence clock advances. The browser stores the fictional run and keeps the private run in memory. [Living City methods](living-city.md).
+
 ## Verification
 
 The unit suite covers budgets, alternate strategy rankings, exact distribution, response maturity, event and follow-up timing, seeded replay, deduplication, live-response shapes, and the OAuth request contract. The browser suite drives maps, replay, comparisons, campaign scheduling, ICP editing, Markdown export, persistence, mobile layout and the private read path. `npm run test:browser -- --private` requires a local snapshot.

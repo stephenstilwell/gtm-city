@@ -4,6 +4,8 @@ GTM City is a strategy simulator for launching a B2B product in New York. Its fl
 
 [Play the field guide](https://stephenstilwell.github.io/gtm-city/?tour=1). Make the $8,000 subway decision in Midtown, review the launch debrief, then take on a competing event at The Founder’s Table. The guide runs alongside your saved workspace.
 
+[Explore the Living City](https://stephenstilwell.github.io/gtm-city/?living=1). Scout business developments, qualify companies, spend six research points, and compare your next campaign with and without the evidence you found. The [Living City runbook](docs/living-city.md) covers the authorized MCP replay and the public walkthrough.
+
 Choose a target profile, scout the city, schedule campaigns around events and replay the launch. NYC streets, building footprints, MTA service lines and station entries inform the map. In private mode, ZoomInfo firmographics and recent triggers determine which accounts qualify and where follow-up has leverage.
 
 ## Play locally
@@ -33,7 +35,7 @@ On Windows, use `npm.cmd` if PowerShell blocks the npm script shim. The browser 
 
 The [public demo](https://stephenstilwell.github.io/gtm-city/) deploys `public/` as its site root through GitHub Pages. It uses the included NYC and MTA geometry and explicitly fictional account cohorts and signals. The application describes data and assumptions in **Data & model**.
 
-The private replay supports eight HQ ZIP anchors, user-selected district assignments, triggers, hierarchy and inferred buyer roles. The [ZoomInfo runbook](docs/zoominfo.md) covers both the standalone REST path and the verified multi-company MCP import. Run `npm run demo:zoominfo` on a compiled local snapshot to reproduce the controlled decision checks.
+The private replay supports nine HQ ZIP anchors, user-selected district assignments, multi-source developments, known hierarchy, inferred buyer roles and positive technology coverage. The [ZoomInfo runbook](docs/zoominfo.md) covers the standalone REST path and authenticated MCP import. Run `npm run demo:living -- --private` on a compiled snapshot to reproduce the timing comparison.
 
 ## Project docs
 
@@ -46,4 +48,5 @@ The private replay supports eight HQ ZIP anchors, user-selected district assignm
 - [Credit usage](docs/credits.md)
 - [Roadmap and demo](docs/roadmap.md)
 - [Contest walkthrough and recording script](docs/contest-demo.md)
+- [Living City and authorized MCP replay](docs/living-city.md)
 - [Launch quality audit](docs/launch-audit.md)

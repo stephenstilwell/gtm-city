@@ -12,6 +12,21 @@ GTM City consumes ZoomInfo company and signal evidence in the private mode. Code
 | Similar companies, audiences and GTM context | A four-company lookalike check returned four candidates. Exact HQ geography and ICP fit need independent checks before promoting a lookalike into a district cohort. |
 | Engagement data, account research and conversation intelligence | Calibrate outcomes using an authorized tenant’s engagement history in a later iteration. The slice uses no AI-credit tools. |
 
+### Living City capability evaluation
+
+| Capability | What was checked | Where it fits |
+| --- | --- | --- |
+| Company Search and Enrich | Bounded company previews in four ZIPs, followed by exact HQ, industry, funding date, and hierarchy verification. Added Williamsburg and broader retail and healthcare coverage. | Firmographic qualification and known buying-group deduplication. |
+| Search Scoops and Company Signals | Three metro-scoped Scoop previews and one already-enriched account’s signal capture. Metro previews returned ownership and funding categories. Only exact cohort matches qualified for ingest. The account-level request returned Scoop and news records. | Dated wire and provider provenance. Unsupported news categories stay outside timing. |
+| Intent taxonomy | Targeted and default Lookup yielded no usable topic. The account signal bundle supplied zero intent records. | Coverage is unverified. Topic-to-offer relevance precedes any use of intent in timing. |
+| Technographics | Resolved data warehouse vendor and products, then ran a positive product filter over bounded, qualified company IDs. | A discovery question. A positive result describes the captured footprint. |
+| Contact previews and recommendations | Non-redeemed executive titles for role coverage. A bounded recommendation set yielded three candidates on one account. | Role inference and operator-led qualification. Buying authority remains open. |
+| Similar companies | Four candidates returned under same-country, industry, and size constraints. | Candidate generation followed by exact geography and offer qualification. |
+| Account Research | One offer-specific AI Action. It organized research questions and included source links, with no explicit dated facts suitable for automatic ingestion. | Drafting a human validation checklist. Corroborate dates before changing timing. |
+| Contact Research | One offer-specific evaluation on a recommended candidate. The response covered relevant role categories, with authority still unconfirmed. | Evaluate an open buying-committee question after free previews. |
+
+The private v0.6 replay covers nine ZIP anchors and retains aliased company membership and normalized facts. Private coverage counts, AI prose, raw capture files, and detailed comparison results stay outside the repository. [Reproduce the Living City capture](living-city.md).
+
 A follow-up lookup verified that vendor names and funding taxonomy can seed a narrower provider-side cohort. Product lookups require a vendor or category filter. Three example intent lookups returned no topics for this session, so those keywords were kept out of live intent claims. A bounded enrichment of four previously captured companies supplied a nonzero parent reference on one of them. Where populated, `ultimateParentId` or `parentId` is converted to a local group alias. Cross-subsidiary campaigns can still address both companies, while the replay and optimizer count one possible opportunity for a known group. [ZoomInfo MCP capabilities](https://docs.gtm.ai/docs/available-mcp-tools), [ZoomInfo Search Intent](https://docs.gtm.ai/reference/searchinterface_searchintent).
 
 A non-redeemed ZIP preview returned limited location fields. The geographic workflow checks the returned HQ ZIP explicitly before assigning a district. It treats each ZIP as a planning anchor and the results as a bounded sample. Neighborhood-level coverage needs verified office addresses and a separate sampling design.
@@ -48,7 +63,7 @@ Repeat `--mcp` and `--contacts` to join additional authorized captures. Omit opt
 
 ## Prepare a cohort
 
-Create `.local/cohort.json` with user-selected domains and district assignments. Assignments express where you intend to work the account or have verified a relevant office. Use 1–30 rows per import. Supported IDs are `midtown`, `hudson`, `flatiron`, `fidi`, `dumbo`, `lic`, `soho`, and `downtown`.
+Create `.local/cohort.json` with user-selected domains and district assignments. Assignments express where you intend to work the account or have verified a relevant office. Use 1–30 rows per import. Supported IDs are `midtown`, `hudson`, `flatiron`, `fidi`, `dumbo`, `lic`, `soho`, `downtown`, and `williamsburg`.
 
 ```json
 {

@@ -70,7 +70,7 @@ Into the Breach shows the pressure on the board before the player commits. The F
 
 ## Model review
 
-These checks use the fictional cohort and pinned MTA inputs. They evaluate the mechanics and their sensitivity to assumptions.
+These checks use the v0.5 fictional cohort and pinned MTA inputs. They evaluate the mechanics and their sensitivity to assumptions.
 
 | $8K challenge | Expected pipeline | Modeled reach |
 | --- | ---: | ---: |

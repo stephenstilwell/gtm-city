@@ -25,6 +25,13 @@ Participant-provided opening limits are **2,500 data credits** and **5,000 AI cr
 | 2026-12-07 | ZoomInfo MCP | Exact HQ and hierarchy verification on 12 selected companies | Two batches of six and one structured-capture retry of the same IDs. All 12 matched their requested ZIP. Up to one credit per newly managed company. Billing for this capture is unconfirmed. |
 | 2026-12-07 | ZoomInfo MCP | Four successful non-redeemed executive contact previews, after rejected job-function filter attempts | 53 preview rows for nine companies. Retained title-derived role buckets only in the compiled cohort. Eight accounts have role evidence across the combined sample. No contact enrichment or AI-action calls. |
 | 2026-12-07 | Local | Eight-district replay and decision check | Zero additional provider requests. |
+| Living City milestone | ZoomInfo MCP | Four successful non-redeemed ZIP/industry previews and three dated Scoop previews | 16 company rows and 64 Scoop rows. Some parallel requests hit throttling and were retried sequentially. Preview calls have no documented credit charge. |
+| Living City milestone | ZoomInfo MCP | Three Company Enrich batches for 24 selected IDs and one already-enriched company’s signal check | At most 24 new-company redemptions before management history. The signal response returned one Scoop, ten news records, and zero intent records. Exact billed usage was unavailable. |
+| Living City milestone | ZoomInfo MCP | Technology filter, executive contact preview, recommendations, similar companies, and taxonomy lookups | Provider-documented free operations. No contact data redeemed. |
+| Living City milestone | ZoomInfo MCP | One Account Research and one Contact Research invocation | Two AI Action calls. The connector supplied no billed AI total or remaining balances. No generated prose entered the snapshot. |
+| Living City milestone | Local and public app | Research point accounting, timed replay, and controlled comparisons | Zero provider calls. Research points are a simulation input. |
+
+The milestone capped new-company enrich attempts at 24, checked all signal types for one already-enriched company, and limited AI evaluation to two invocations. Actual balances remain unverified. The API usage endpoint is a separate authorized surface and may differ from the contest credit dashboard. [Tool charges](https://docs.gtm.ai/docs/available-mcp-tools), [Usage API](https://docs.gtm.ai/reference/userinterface_userusage).
 
 Search before enriching. Run narrow account-level checks. The REST command makes one OAuth exchange and up to 30 company search requests, with no paid enrichment and no automatic retry. The public app makes zero ZoomInfo or AI calls.
 

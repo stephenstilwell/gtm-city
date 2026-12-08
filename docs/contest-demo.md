@@ -2,6 +2,8 @@
 
 [Play the guided demo](https://stephenstilwell.github.io/gtm-city/?tour=1). **Make your first move** opens a two-stop route. The guide uses fictional companies and its own campaign plans. Leaving it returns players to their previous workspace.
 
+For a ZoomInfo-focused cut, open [The Living City](https://stephenstilwell.github.io/gtm-city/?living=1) after the subway debrief. Compare before research, then investigate the Midtown partnership under **Commercial systems rollout** and compare again. Use the side-by-side cross-scores to explain how the same plan behaves when you change the information available. The [private MCP runbook](living-city.md) covers the corresponding authorized playback and the cases where evidence confirms a choice or leaves it unresolved.
+
 ## Record a 4:20 walkthrough
 
 | Time | Show | Say |
